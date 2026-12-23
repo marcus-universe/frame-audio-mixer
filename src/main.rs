@@ -47,7 +47,46 @@ fn quit() -> ! {
     std::process::exit(3);
 }
 
+/// Whether `current` is a session without a service manager while the user's own
+/// runtime folder `user` has one.
+fn is_nested_session(current: Option<&std::path::Path>, user: &std::path::Path) -> bool {
+    let has_manager = |dir: &std::path::Path| dir.join("systemd/private").exists();
+    !current.is_some_and(has_manager) && has_manager(user)
+}
+
+/// The Frame's Desktop Mode (steamos-nested-desktop) points XDG_RUNTIME_DIR at
+/// /run/user/1000/nested_plasma. Started from there, `systemctl --user` fails and
+/// the engine's socket is looked for in the wrong place. The user's real folder
+/// serves both. Runs before any thread starts.
+fn leave_nested_session() {
+    let user = std::path::PathBuf::from(format!("/run/user/{}", unsafe { libc::getuid() }));
+    let current = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from);
+    if is_nested_session(current.as_deref(), &user) {
+        std::env::set_var("DBUS_SESSION_BUS_ADDRESS", format!("unix:path={}", user.join("bus").display()));
+        std::env::set_var("XDG_RUNTIME_DIR", user);
+    }
+}
+
+fn nested_session_self_test() -> Result<(), String> {
+    let root = std::env::temp_dir().join(format!("frame-audio-mixer-session-{}", std::process::id()));
+    let nested = root.join("nested_plasma");
+    let made = fs::create_dir_all(root.join("systemd/private")).and_then(|()| fs::create_dir_all(&nested));
+    let results = [
+        is_nested_session(Some(&nested), &root),
+        is_nested_session(None, &root),
+        !is_nested_session(Some(&root), &root),
+        !is_nested_session(Some(&nested), &nested),
+    ];
+    let _ = fs::remove_dir_all(&root);
+    made.map_err(|err| err.to_string())?;
+    if results.contains(&false) {
+        return Err(format!("the desktop session is not told apart: {results:?}"));
+    }
+    Ok(())
+}
+
 fn main() {
+    leave_nested_session();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|arg| arg == "--version") {
         println!("frame-audio-mixer {}", updater::VERSION);
@@ -337,6 +376,7 @@ fn apply(worker: &worker::Worker, ui: &mut panel::Panel, action: Action) {
 }
 
 fn self_test() -> Result<(), String> {
+    nested_session_self_test()?;
     config::self_test()?;
     graph::self_test()?;
     engine::self_test()?;

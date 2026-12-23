@@ -51,6 +51,14 @@ if [[ $purge -eq 1 && $uninstall -eq 0 ]]; then
     exit 2
 fi
 
+# The Frame's Desktop Mode runs in a session of its own (steamos-nested-desktop), whose
+# XDG_RUNTIME_DIR, /run/user/1000/nested_plasma, has no service manager. systemctl --user
+# fails there, so use the user's real one.
+runtime="/run/user/$(id -u)"
+if [[ ! -S "${XDG_RUNTIME_DIR:-}/systemd/private" && -S "$runtime/systemd/private" ]]; then
+    export XDG_RUNTIME_DIR="$runtime" DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime/bus"
+fi
+
 # The old fork's Mix units, if a previous experiment left them behind.
 remove_legacy_mix() {
     systemctl --user disable --now frame-mic-mix.service >/dev/null 2>&1 || true
@@ -104,7 +112,7 @@ if [[ $uninstall -eq 1 ]]; then
     for size in 48 128 256; do
         rm -f "$icons/${size}x${size}/apps/frame-audio-mixer.png"
     done
-    systemctl --user daemon-reload
+    systemctl --user daemon-reload || true
     if command -v update-desktop-database >/dev/null 2>&1; then
         update-desktop-database "$(dirname "$desktop")" || true
     fi
@@ -147,6 +155,13 @@ for tool in $tools; do
     fi
 done
 export PATH="$HOME/.cargo/bin:$PATH"
+
+# Checked before anything is copied, so a failed install leaves nothing half done.
+if ! systemctl --user show-environment >/dev/null; then
+    echo "Nothing was installed: this terminal cannot reach the user's service manager." >&2
+    echo "Run the command as the user steamos, without sudo, in Konsole or over SSH." >&2
+    exit 1
+fi
 
 remove_legacy_mix
 
