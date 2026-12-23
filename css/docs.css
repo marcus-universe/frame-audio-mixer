@@ -367,6 +367,10 @@
   background: var(--inset);
 }
 
+/* These have the page's own background and need an edge. */
+.shot img[src*="setup-"],
+.shot img[src*="audio-link"] { box-shadow: 0 0 0 1px var(--divider); }
+
 .shot.narrow { max-width: 640px; }
 
 .shot figcaption {

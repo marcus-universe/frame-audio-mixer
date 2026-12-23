@@ -87,6 +87,14 @@
       var key = el.getAttribute("data-i18n-aria");
       if (pack[key]) el.setAttribute("aria-label", pack[key]);
     });
+    // The app's own pictures exist in English and German.
+    document.querySelectorAll("img[data-shot]").forEach(function (img) {
+      var base = "assets/docs/" + img.getAttribute("data-shot") + (code === "de" ? "-de" : "");
+      if (img.getAttribute("data-full") === base + ".webp") return;
+      img.setAttribute("data-full", base + ".webp");
+      img.srcset = base + "-half.webp " + Math.round(img.getAttribute("width") / 2) + "w, " + base + ".webp " + img.getAttribute("width") + "w";
+      img.src = base + "-half.webp";
+    });
     var page = document.body.getAttribute("data-page");
     var pageTitle = page === "download" ? pack.dl_title : page === "imprint" ? pack.imprint_title : page === "docs" ? pack.docs_title : "";
     document.title = pageTitle ? pageTitle + " · Frame Audio Mixer" : pack.title;
@@ -96,18 +104,102 @@
     document.dispatchEvent(new CustomEvent("fam:lang", { detail: code }));
   }
 
-  function applyTheme(name) {
-    if (name !== "pink") name = "blue";
-    root.setAttribute("data-theme", name);
+  // The mixer's themes. The colors are in css/themes.css, which the mixer writes.
+  // The logo comes in two colors; `pink` picks the one that fits.
+  var THEMES = [
+    { id: "blue", label: "th_blue" },
+    { id: "pink", label: "th_pink", pink: true },
+    { id: "catppuccin", name: "Catppuccin", pink: true },
+    { id: "nord", name: "Nord" },
+    { id: "synthwave", name: "Synthwave", pink: true },
+    { id: "matrix", name: "Matrix" },
+    { id: "nightcall", name: "Nightcall", pink: true },
+    { id: "dracula", name: "Dracula", pink: true },
+    { id: "tokyo-night", name: "Tokyo Night" },
+    { id: "monokai", name: "Monokai" },
+    { id: "rose-pine", name: "Rosé Pine", pink: true }
+  ];
+
+  function applyTheme(id, mode) {
+    var theme = THEMES.filter(function (item) { return item.id === id; })[0] || THEMES[0];
+    mode = mode === "light" ? "light" : "dark";
+    root.setAttribute("data-theme", theme.id);
+    root.setAttribute("data-mode", mode);
     document.querySelectorAll("[data-logo]").forEach(function (img) {
       var kind = img.getAttribute("data-logo");
-      img.src = "assets/logo/logo_" + kind + "_" + name + ".svg";
+      var src = "assets/logo/logo_" + kind + "_" + (theme.pink ? "pink" : "blue") + ".svg";
+      if (img.getAttribute("src") !== src) img.src = src;
     });
-    document.querySelectorAll(".themes button").forEach(function (button) {
-      button.setAttribute("aria-pressed", button.getAttribute("data-theme-set") === name ? "true" : "false");
+    document.querySelectorAll("[data-theme-set]").forEach(function (button) {
+      var on = button.getAttribute("data-theme-set") === theme.id;
+      button.setAttribute("aria-pressed", String(on));
+      // The menu's tiles show the version that is chosen, dark or light.
+      if (button.hasAttribute("data-theme")) button.setAttribute("data-mode", mode);
     });
-    try { localStorage.setItem("fam-theme", name); } catch (e) {}
+    document.querySelectorAll("[data-mode-set]").forEach(function (button) {
+      button.setAttribute("aria-pressed", String(button.getAttribute("data-mode-set") === mode));
+    });
+    var shot = document.querySelector(".theme-shot");
+    if (shot) {
+      var picture = "assets/themes/" + theme.id + "-" + mode + ".webp";
+      if (shot.getAttribute("src") !== picture) shot.src = picture;
+      shot.alt = "Frame Audio Mixer: " + (theme.name || langPack(root.lang === "zh-Hans" ? "sc" : root.lang)[theme.label]);
+    }
+    try {
+      localStorage.setItem("fam-theme", theme.id);
+      localStorage.setItem("fam-mode", mode);
+    } catch (e) {}
   }
+
+  // The theme menu of the header. Each tile carries its own theme, so it is drawn in that theme's colors.
+  function buildThemeMenu() {
+    var button = document.querySelector(".theme-button");
+    if (!button) return;
+    var menu = document.createElement("div");
+    menu.id = "theme-menu";
+    menu.className = "theme-menu";
+    menu.setAttribute("popover", "auto");
+    var modes = document.createElement("div");
+    modes.className = "theme-mode";
+    ["dark", "light"].forEach(function (mode) {
+      var item = document.createElement("button");
+      item.type = "button";
+      item.setAttribute("data-mode-set", mode);
+      item.setAttribute("data-i18n", "th_" + mode);
+      modes.appendChild(item);
+    });
+    var list = document.createElement("div");
+    list.className = "theme-list";
+    THEMES.forEach(function (theme) {
+      var item = document.createElement("button");
+      item.type = "button";
+      item.setAttribute("data-theme-set", theme.id);
+      item.setAttribute("data-theme", theme.id);
+      var bars = document.createElement("span");
+      bars.className = "theme-bars";
+      bars.setAttribute("aria-hidden", "true");
+      bars.innerHTML = "<i></i><i></i><i></i>";
+      var name = document.createElement("span");
+      if (theme.name) name.textContent = theme.name;
+      else name.setAttribute("data-i18n", theme.label);
+      item.append(bars, name);
+      list.appendChild(item);
+    });
+    menu.append(modes, list);
+    button.after(menu);
+  }
+
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-theme-set], [data-mode-set]");
+    if (!button) return;
+    applyTheme(button.getAttribute("data-theme-set") || root.getAttribute("data-theme"), button.getAttribute("data-mode-set") || root.getAttribute("data-mode"));
+  });
+
+  // Another tab of this site changed the theme.
+  window.addEventListener("storage", function (event) {
+    if (event.key !== "fam-theme" && event.key !== "fam-mode") return;
+    applyTheme(localStorage.getItem("fam-theme"), localStorage.getItem("fam-mode"));
+  });
 
   function detectLang() {
     var stored = "";
@@ -134,12 +226,6 @@
     select.addEventListener("change", function () { applyLang(select.value); });
   }
 
-  document.querySelectorAll(".themes button").forEach(function (button) {
-    button.addEventListener("click", function () {
-      applyTheme(button.getAttribute("data-theme-set"));
-    });
-  });
-
   document.querySelectorAll("[data-copy]").forEach(function (button) {
     button.addEventListener("click", function () {
       var code = button.parentElement.querySelector("code");
@@ -158,7 +244,7 @@
   var lightboxImg = frame && frame.querySelector("img");
   var scrim = lightbox && lightbox.querySelector(".lightbox-scrim");
   var controls = lightbox && lightbox.querySelector(".lightbox-ui");
-  var shots = Array.prototype.slice.call(document.querySelectorAll(".gallery .shot img"));
+  var shots = Array.prototype.slice.call(document.querySelectorAll(".gallery .shot img, .story .shot img"));
   var lightboxFrom = null;
   var layout = null;
   var index = 0;
@@ -210,6 +296,10 @@
     }, { once: true });
   }
 
+  function shotRatio(thumb) {
+    return thumb ? thumb.getAttribute("width") / thumb.getAttribute("height") : 16 / 9;
+  }
+
   function destRect() {
     var side = window.innerWidth < 720 ? 20 : 80;
     var top = 72;
@@ -217,10 +307,11 @@
     var maxW = Math.max(160, window.innerWidth - side * 2);
     var maxH = Math.max(90, window.innerHeight - top - bottom);
     var w = maxW;
-    var h = w * 9 / 16;
+    var ratio = shotRatio(shots[index]);
+    var h = w / ratio;
     if (h > maxH) {
       h = maxH;
-      w = h * 16 / 9;
+      w = h * ratio;
     }
     return {
       left: (window.innerWidth - w) / 2,
@@ -344,6 +435,7 @@
     var thumb = shots[next];
     index = next;
     lightboxFrom = thumb;
+    placeFrame(destRect());
     if (!motionOk) {
       showFull(lightboxImg, thumb);
       lightboxImg.alt = thumb.alt;
@@ -380,7 +472,7 @@
     window.setTimeout(settle, SLIDE_MS + 80);
   }
 
-  document.querySelectorAll(".gallery .shot").forEach(function (button) {
+  document.querySelectorAll(".gallery .shot, .story .shot").forEach(function (button) {
     function warmThis() {
       var img = button.querySelector("img");
       if (img) warm(fullSrc(img));
@@ -436,9 +528,9 @@
     });
   }
 
-  var theme = "blue";
-  try { theme = localStorage.getItem("fam-theme") || "blue"; } catch (e) {}
-  applyTheme(theme);
+  buildThemeMenu();
   applyLang(detectLang());
+  // The script in the page's head has set both already, so nothing flashes.
+  applyTheme(root.getAttribute("data-theme"), root.getAttribute("data-mode"));
   fillCommands();
 })();

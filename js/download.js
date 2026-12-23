@@ -102,6 +102,52 @@
   var isLinux = platform.indexOf("linux") >= 0 && !/android/i.test(navigator.userAgent);
   setOs(isLinux ? "linux" : "windows");
 
+  // The setup button: the newest release's file, with its version number. The
+  // link in the page already works without this; it leads to the same file.
+  var setupLink = document.getElementById("setup-link");
+  var setupFile = document.getElementById("setup-file");
+  var setupVersion = document.getElementById("setup-version");
+  var setup = null;
+  var RELEASE = "https://api.github.com/repos/marcus-universe/frame-audio-mixer/releases/latest";
+
+  function showSetup() {
+    if (!setup || !setupLink) return;
+    var lang = document.documentElement.lang === "zh-Hans" ? "sc" : document.documentElement.lang;
+    var pack = window.FAM_I18N[lang] || window.FAM_I18N.en;
+    setupLink.href = setup.url;
+    setupFile.href = setup.url;
+    setupFile.textContent = setup.name;
+    setupVersion.textContent = pack.dl_version.replace("{v}", setup.version) + " · " + setup.size + " MB · ";
+  }
+
+  function readRelease(release) {
+    var found = null;
+    (release.assets || []).forEach(function (asset) {
+      var match = /^frame-audio-link-setup-(\d+\.\d+\.\d+)-windows-x86_64\.exe$/.exec(asset.name);
+      if (match) found = { name: asset.name, version: match[1], size: (asset.size / 1048576).toFixed(1), url: asset.browser_download_url };
+    });
+    return found;
+  }
+
+  function loadSetup() {
+    try { setup = JSON.parse(sessionStorage.getItem("fam-setup")); } catch (e) {}
+    if (setup) return showSetup();
+    fetch(RELEASE, { headers: { Accept: "application/vnd.github+json" } })
+      .then(function (answer) { return answer.ok ? answer.json() : null; })
+      .then(function (release) {
+        setup = release && readRelease(release);
+        if (!setup) return;
+        try { sessionStorage.setItem("fam-setup", JSON.stringify(setup)); } catch (e) {}
+        showSetup();
+      })
+      .catch(function () {});
+  }
+
+  if (setupLink) {
+    loadSetup();
+    document.addEventListener("fam:lang", showSetup);
+  }
+
   // Opening the page on #frame or #pc goes straight to that guide.
   current = null;
   var initial = viewFromHash();

@@ -9,8 +9,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Mono:wght@400&family=Noto+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/site.css?v=20261113e">
-  <link rel="stylesheet" href="css/docs.css?v=20261113e">
+  <link rel="stylesheet" href="css/site.css?v=20261223b">
+  <link rel="stylesheet" href="css/themes.css?v=20261223b">
+  <script>(function (d) { d.theme = "blue"; d.mode = "dark"; try { d.theme = localStorage.getItem("fam-theme") || "blue"; d.mode = localStorage.getItem("fam-mode") || "dark"; } catch (e) {} })(document.documentElement.dataset);</script>
+  <link rel="stylesheet" href="css/docs.css?v=20261223b">
 </head>
 <body data-page="docs">
   <a class="skip" href="#doc" data-i18n="skip">Skip to content</a>
@@ -23,10 +25,7 @@
       <a class="quiet nav-docs" href="docs.html" aria-current="page"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M3 2.5h7l3 3v8H3zM10 2.5v3h3M5.5 8.5h5M5.5 11h5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="nav_docs">Docs</span></a>
       <a class="quiet nav-dl" href="download.html"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="nav_downloads">Downloads</span></a>
       <a class="icon" href="https://github.com/marcus-universe/frame-audio-mixer" data-i18n-aria="nav_github" aria-label="GitHub"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
-      <div class="themes">
-        <button type="button" data-theme-set="blue" aria-pressed="true" data-i18n-aria="theme_blue" aria-label="Blue theme"><span class="swatch"></span></button>
-        <button type="button" data-theme-set="pink" aria-pressed="false" data-i18n-aria="theme_pink" aria-label="Pink theme"><span class="swatch pink"></span></button>
-      </div>
+      <button type="button" class="theme-button" popovertarget="theme-menu" data-i18n-aria="theme_pick" aria-label="Choose a theme"><span class="swatch"></span></button>
       <label>
         <span class="visually-hidden" data-i18n="language">Language</span>
         <select id="lang"></select>
@@ -119,6 +118,14 @@
             <dt>Footer</dt>
             <dd>Language, the <a href="#settings">settings</a> gear, <span class="ui">Start with SteamVR</span>, and <span class="ui">Quit</span>. Quit needs a second press within three seconds.</dd>
           </dl>
+          <figure class="shot">
+            <img src="assets/docs/mixer.webp" srcset="assets/docs/mixer-half.webp 600w, assets/docs/mixer.webp 1200w" sizes="(max-width: 860px) 100vw, 800px" width="1200" height="788" loading="lazy" decoding="async" alt="The panel with the microphone, Music, Soundboard and PC1 Game as inputs, and the Outputs drawer beside them.">
+            <figcaption>The panel with four inputs. The rail on the far right switches between Outputs, FX1 and FX2.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/docs/rows.webp" srcset="assets/docs/rows-half.webp 600w, assets/docs/rows.webp 1200w" sizes="(max-width: 860px) 100vw, 800px" width="1200" height="788" loading="lazy" decoding="async" alt="The same panel with its inputs as rows and its outputs as columns.">
+            <figcaption>The same setup with the inputs as rows and the outputs as columns.</figcaption>
+          </figure>
         </section>
 
         <section>
@@ -130,19 +137,23 @@
             <li><span class="ui">Frame built-in mic</span> is the Frame microphone after Valve's noise suppression, echo cancellation and EQ, the ones Frame Mic Tuner controls.</li>
             <li>Any other microphone that is connected, such as a USB mic.</li>
           </ul>
+          <figure class="shot narrow">
+            <img src="assets/docs/microphone.webp" srcset="assets/docs/microphone-half.webp 440w, assets/docs/microphone.webp 880w" sizes="(max-width: 700px) 100vw, 640px" width="880" height="440" loading="lazy" decoding="async" alt="The microphone picker with System default, Frame built-in mic and a USB microphone.">
+            <figcaption>The microphone picker. The one in use is highlighted.</figcaption>
+          </figure>
           <p>The microphone fader adds 12 dB of gain at 0 dB, because a voice sits well below app audio. By default the microphone goes to the PC only, so the speakers never play your own voice back.</p>
           <h3 id="channels">Channels</h3>
           <p>A channel is a named output that apps on the Frame can play to, with its own strip in the mixer. You can have up to 32. Press <span class="ui">+</span> to add one:</p>
           <ul>
             <li><strong>Suggestions</strong> on the left: Soundboard, Music, Video, Browser, Game, or <span class="ui">Custom name</span>.</li>
             <li><strong>Running</strong> on the right: an app that is playing or connected right now. The channel takes the app's name and icon, and the app is pinned to it, so it lands there every time it plays.</li>
-            <li><strong>PC1 to PC4</strong>: outputs of your PC, sent by the <a href="#pc-link">PC audio link</a>.</li>
+            <li><strong>PC1 to PC4</strong>: outputs of your PC, sent by the <a href="#pc-link">PC audio link</a>. They carry the names you gave them on the PC, such as “PC1 Game”.</li>
           </ul>
           <figure class="shot narrow">
-            <img src="assets/docs/add-channel.webp" width="1200" height="788" loading="lazy" decoding="async" alt="The add-channel dialog with suggestions on the left and PC3, PC4 and running apps on the right.">
-            <figcaption>Adding a channel. PC outputs that have no channel yet come first under Running.</figcaption>
+            <img src="assets/docs/add-channel.webp" srcset="assets/docs/add-channel-half.webp 570w, assets/docs/add-channel.webp 1140w" sizes="(max-width: 700px) 100vw, 640px" width="1140" height="732" loading="lazy" decoding="async" alt="The add-channel dialog: suggestions on the left; on the right PC2 Music, PC3 Browser and running apps.">
+            <figcaption>Adding a channel. PC outputs that have no channel yet come first under Running, with the names from the PC.</figcaption>
           </figure>
-          <p>Tap a channel's name to rename it with the dashboard keyboard. The <span class="ui">×</span> removes it on the second press. Names are one line of up to 32 characters, and two channels cannot share one.</p>
+          <p>Tap a channel's name to rename it with the dashboard keyboard. The <span class="ui">×</span> removes it on the second press. Names are one line of up to 32 characters, and two channels cannot share one. A PC channel cannot be renamed here: its name comes from the <a href="#pc-link-names">setup on the PC</a>.</p>
           <h3 id="strip">One strip, top to bottom</h3>
           <dl class="parts">
             <dt>Fader</dt><dd>From silence to +12 dB, with a detent at 0 dB. The meter beside it shows left and right peaks from +6 down to −48.</dd>
@@ -159,14 +170,22 @@
             <dt>PC streaming mic</dt><dd>Always there. It is what your PC records as <strong>Steam Streaming Microphone</strong> while you stream. In PipeWire it is the source <code>frame_amix_source</code>, “Frame Mix”.</dd>
             <dt>A1 Frame speakers</dt><dd>What you hear in the headset.</dd>
             <dt>A2 Bluetooth, A3 USB</dt><dd>Shown while such a device is connected. Each can get its own mix, for example music on Bluetooth headphones only.</dd>
-            <dt>B1–B4</dt><dd>Virtual microphones. Apps on the Frame can record them, and with the <a href="#pc-link">PC audio link</a> they also arrive on the PC. Tap the name to give one a name, such as “Discord”.</dd>
+            <dt>B1–B4</dt><dd>Virtual microphones. Apps on the Frame can record them, and with the <a href="#pc-link">PC audio link</a> they also arrive on the PC. Tap the name to give one a name, such as “Discord”. Once a PC with Frame Audio Link has connected, the names come from the <a href="#pc-link-names">setup on the PC</a> and are locked here.</dd>
           </dl>
+          <figure class="shot">
+            <img src="assets/docs/outputs.webp" srcset="assets/docs/outputs-half.webp 600w, assets/docs/outputs.webp 1200w" sizes="(max-width: 860px) 100vw, 800px" width="1200" height="788" loading="lazy" decoding="async" alt="The Outputs drawer with Bluetooth, B1 Discord and B2 OBS.">
+            <figcaption>The Outputs drawer, scrolled to the virtual microphones. The PC icon marks the ones your PC takes.</figcaption>
+          </figure>
           <p class="aside-note warn">If you listen on the Frame speakers, turn on echo cancellation in Frame Mic Tuner. Otherwise the microphone hears the speakers, and the PC gets the app audio twice: once from the mix and once through the air. The drawer warns you about this.</p>
         </section>
 
         <section>
           <h2 id="effects">Effects</h2>
           <p>FX1 and FX2 are two effect chains. Each holds up to three effects, in order. Turn <span class="route">FX1</span> or <span class="route">FX2</span> on in a strip, and that strip runs the chain: the result replaces its sound on all of its outputs. If both are on, FX1 comes first. Each bus has one level fader after its chain.</p>
+          <figure class="shot">
+            <img src="assets/docs/effects.webp" srcset="assets/docs/effects-half.webp 600w, assets/docs/effects.webp 1200w" sizes="(max-width: 860px) 100vw, 800px" width="1200" height="788" loading="lazy" decoding="async" alt="FX1 with a reverb and a compressor. The reverb's size, decay and mix sliders are open.">
+            <figcaption>FX1 with two effects. Soundboard runs through it, because its FX1 button is lit.</figcaption>
+          </figure>
           <div class="table-scroll">
             <table>
               <thead><tr><th scope="col">Effect</th><th scope="col">What it does</th></tr></thead>
@@ -183,8 +202,16 @@
           </div>
           <h3 id="eq">The parametric EQ</h3>
           <p>Press <span class="ui">Edit</span> on an EQ to open its sheet. Drag a point on the curve, or pick a band and use its sliders for frequency, gain and Q. The lowest point can be a bell, a shelf or a high-pass; the highest a bell, a shelf or a low-pass. The spectrum behind the curve can be shown as a line, an area, bars or a heat map, or switched off.</p>
+          <figure class="shot">
+            <img src="assets/docs/eq.webp" srcset="assets/docs/eq-half.webp 570w, assets/docs/eq.webp 1140w" sizes="(max-width: 860px) 100vw, 800px" width="1140" height="756" loading="lazy" decoding="async" alt="The parametric EQ with six points on a curve and a filled spectrum behind it.">
+            <figcaption>Six points on the curve, with the live spectrum behind it.</figcaption>
+          </figure>
           <h3 id="pitcher">The pitcher</h3>
           <p>With the formants kept, a shifted voice sounds like another speaker. With the formants following the pitch, you get the classic chipmunk. Presets include male to female, male to girl, female to male and girl to male. Pitch snaps to whole semitones unless you turn that off.</p>
+          <figure class="shot">
+            <img src="assets/docs/pitcher.webp" srcset="assets/docs/pitcher-half.webp 600w, assets/docs/pitcher.webp 1200w" sizes="(max-width: 860px) 100vw, 800px" width="1200" height="788" loading="lazy" decoding="async" alt="FX2 with the pitcher and its Male to female preset: pitch +6, formant +3.">
+            <figcaption>The pitcher with the preset “Male to female”.</figcaption>
+          </figure>
           <h3 id="vst">VST3 plugins</h3>
           <p>Put plugins in <code>~/.vst3</code> on the headset, or choose another folder in Settings, then press <span class="ui">Scan</span>. Each plugin runs in its own process, so a crashing plugin cannot take the mix down.</p>
           <ul>
@@ -192,6 +219,10 @@
             <li>Linux plugins built for ARM64 run directly. Linux x64 plugins cannot run.</li>
             <li>A plugin processes the first strip that uses its bus and is bypassed on the others.</li>
           </ul>
+          <figure class="shot narrow">
+            <img src="assets/docs/vst.webp" srcset="assets/docs/vst-half.webp 390w, assets/docs/vst.webp 780w" sizes="(max-width: 700px) 100vw, 640px" width="780" height="700" loading="lazy" decoding="async" alt="The VST dialog with the plugin folder, the Scan button and two plugins, one Windows and one native.">
+            <figcaption>The scan lists every plugin and whether it can run.</figcaption>
+          </figure>
         </section>
 
         <section>
@@ -202,6 +233,10 @@
             <li>Press <span class="ui">Record</span> and talk or play something. A take is up to 10 seconds long.</li>
             <li>Pick where to listen next to <span class="ui">Play</span>, then press <span class="ui">Play</span>. <span class="ui">Pause</span> stops it where it is.</li>
           </ol>
+          <figure class="shot">
+            <img src="assets/docs/mix-check-record.webp" srcset="assets/docs/mix-check-record-half.webp 600w, assets/docs/mix-check-record.webp 1200w" sizes="(max-width: 860px) 100vw, 800px" width="1200" height="788" loading="lazy" decoding="async" alt="Mix Check while it records: a Stop button, a timer at 4.2 of 10 seconds and a level bar.">
+            <figcaption>Recording the PC streaming mic. The bar shows its level.</figcaption>
+          </figure>
           <p>While a take plays on the headset, your microphone is held out of the mix, so the playback cannot feed back. A new recording replaces the old one.</p>
         </section>
 
@@ -209,7 +244,7 @@
           <h2 id="signal-flow">Signal flow</h2>
           <p><span class="ui">Signal flow</span> in the header draws the whole mix as a map: sources, mixer strips, outputs, and the devices they reach. Every route is checked against the real connections in PipeWire.</p>
           <figure class="shot">
-            <img src="assets/docs/signal-flow.webp" width="1200" height="788" loading="lazy" decoding="async" alt="The signal flow map with four columns: sources, mixer, outputs and devices, connected by lines.">
+            <img src="assets/docs/signal-flow.webp" srcset="assets/docs/signal-flow-half.webp 600w, assets/docs/signal-flow.webp 1200w" sizes="(max-width: 860px) 100vw, 800px" width="1200" height="788" loading="lazy" decoding="async" alt="The signal flow map with four columns: sources, mixer, outputs and devices, connected by lines.">
             <figcaption>A solid line is connected. A dashed red line is a route whose connection is missing.</figcaption>
           </figure>
           <ul>
@@ -225,61 +260,90 @@
           <p>A project is a saved setup: channels, pins, routes, effects and levels. Use projects to switch between, say, a streaming setup and a gaming setup.</p>
           <ul>
             <li>Press the folder in the header, then <span class="ui">Save</span>, and name the project.</li>
-            <li>Press a project to load it. Your language, color and layout stay as they are.</li>
+            <li>Press a project to load it. Your language, theme and layout stay as they are.</li>
             <li>The <span class="ui">×</span> deletes a project on the second press.</li>
           </ul>
+          <figure class="shot narrow">
+            <img src="assets/docs/projects.webp" srcset="assets/docs/projects-half.webp 340w, assets/docs/projects.webp 680w" sizes="(max-width: 700px) 100vw, 640px" width="680" height="580" loading="lazy" decoding="async" alt="The Projects dialog with a save button and three saved projects.">
+          </figure>
         </section>
 
         <section>
           <h2 id="settings">Settings and view</h2>
           <div class="split">
             <ul>
-              <li><strong>Color</strong>: blue or pink, for the panel and its dashboard icon.</li>
+              <li><strong>Theme</strong>: the colors of the panel. See <a href="#themes">Themes</a>.</li>
               <li><strong>Level meters</strong>: off saves a little processing.</li>
               <li><strong>PC audio link</strong>: on or off, with the linked PC's name under it.</li>
               <li><strong>VST plugins</strong>: the plugin folder and the scan.</li>
               <li><strong>Language</strong>: English, Japanese, Chinese, German, French, Spanish and Italian, in the footer.</li>
               <li><strong>Wide view</strong> and the two <strong>layout</strong> buttons, in the header and above each section.</li>
             </ul>
-            <figure class="shot small">
-              <img src="assets/docs/settings.webp" width="664" height="388" loading="lazy" decoding="async" alt="App settings with Color, Level meters, PC audio link and VST plugins.">
-            </figure>
+          <figure class="shot small">
+            <img src="assets/docs/settings.webp" srcset="assets/docs/settings-half.webp 320w, assets/docs/settings.webp 640w" sizes="300px" width="640" height="364" loading="lazy" decoding="async" alt="App settings with Theme, Level meters, PC audio link and VST plugins.">
+          </figure>
           </div>
+          <h3 id="themes">Themes</h3>
+          <p>Press the button beside <span class="ui">Theme</span> to see your own mixer in every theme. There are eleven, each in a dark and a light version: Blue, Pink, Catppuccin, Nord, Synthwave, Matrix, Nightcall, Dracula, Tokyo Night, Monokai and Rosé Pine. A press applies one at once; <span class="ui">Dark</span> and <span class="ui">Light</span> switch all of them.</p>
+          <figure class="shot">
+            <img src="assets/docs/themes.webp" srcset="assets/docs/themes-half.webp 555w, assets/docs/themes.webp 1110w" sizes="(max-width: 860px) 100vw, 800px" width="1110" height="738" loading="lazy" decoding="async" alt="The theme dialog with eleven themes as small pictures and a switch for dark and light.">
+            <figcaption>The theme dialog. The frame marks the theme in use.</figcaption>
+          </figure>
         </section>
 
         <section>
           <h2 id="pc-link">PC audio link</h2>
-          <p><strong>Frame Audio Link</strong> is a SteamVR add-on for the PC you stream from. With it, your PC gets eight more sound devices next to Steam's own:</p>
+          <p><strong>Frame Audio Link</strong> is a SteamVR add-on for the PC you stream from. With it, your PC gets up to eight more sound devices next to Steam's own. You choose how many, and what they are called:</p>
           <div class="table-scroll">
             <table>
               <thead><tr><th scope="col">On the PC</th><th scope="col">What it carries</th></tr></thead>
               <tbody>
-                <tr><th scope="row">Steam Streaming Mic B1–B4</th><td>Microphones with the mixer's B1–B4. Pick them in Discord, OBS or a game.</td></tr>
-                <tr><th scope="row">Steam Streaming Out PC1–PC4</th><td>Outputs. What plays on them can be added in the mixer as channels PC1–PC4.</td></tr>
+                <tr><th scope="row">B1–B4</th><td>Microphones with the mixer's B1–B4. Pick them in Discord, OBS or a game.</td></tr>
+                <tr><th scope="row">PC1–PC4</th><td>Outputs. What plays on them can be added in the mixer as channels PC1–PC4.</td></tr>
               </tbody>
             </table>
           </div>
           <h3 id="pc-link-windows">Install on Windows</h3>
           <ol class="steps">
-            <li>Download <a href="https://github.com/marcus-universe/frame-audio-mixer/releases/latest/download/frame-audio-link-windows-x86_64.zip"><code>frame-audio-link-windows-x86_64.zip</code></a> and unpack it.</li>
-            <li>Double-click <strong>install.cmd</strong>. Windows asks once for administrator permission: that step creates the eight devices.</li>
+            <li><a href="download.html#pc">Download the setup</a> and start it. It is not signed yet, so Windows may show “Windows protected your PC”: choose <span class="ui">More info</span>, then <span class="ui">Run anyway</span>.</li>
+            <li>Choose how many microphones and outputs you want, and type a name for each. The <strong>B1</strong> or <strong>PC1</strong> in front is always there.</li>
+            <li>Press <span class="ui">Install</span>. Windows asks once for administrator permission: that step creates the devices.</li>
             <li>Start SteamVR. The add-on starts with it.</li>
           </ol>
-          <p>Or in PowerShell:</p>
-          <div class="command"><code>irm https://frame-audio-mixer.marcus-universe.com/get-windows | iex</code><button type="button" data-doc-copy>Copy</button></div>
+          <figure class="shot">
+            <img src="assets/docs/setup-install.webp" srcset="assets/docs/setup-install-half.webp 450w, assets/docs/setup-install.webp 900w" sizes="(max-width: 860px) 100vw, 800px" width="900" height="700" loading="lazy" decoding="async" alt="The setup with four microphones B1 to B4 and four outputs PC1 to PC4, each with a switch and a name field.">
+            <figcaption>The setup on a PC without Frame Audio Link.</figcaption>
+          </figure>
           <p>The devices are more instances of the two audio drivers Steam already installed; no new driver is added. Steam installs those drivers the first time Remote Play or wireless VR streaming is used.</p>
+          <h3 id="pc-link-names">Rename, switch off or remove devices</h3>
+          <p>Open <strong>Frame Audio Link Setup</strong> from the Start menu. It shows the devices as they are on this PC.</p>
+          <figure class="shot">
+            <img src="assets/docs/setup-change.webp" srcset="assets/docs/setup-change-half.webp 450w, assets/docs/setup-change.webp 900w" sizes="(max-width: 860px) 100vw, 800px" width="900" height="700" loading="lazy" decoding="async" alt="The setup with B1 Discord, B2 OBS, PC1 Game, PC2 Spotify and PC3 Browser. Three devices are switched off.">
+            <figcaption>Changing an installation. Under each name you see what Windows will show.</figcaption>
+          </figure>
+          <ul>
+            <li><strong>Rename</strong>: type another name and press <span class="ui">Apply changes</span>. Apps that use the device keep it. Frame Audio Mixer on the headset takes over the new name as soon as it is connected.</li>
+            <li><strong>Switch off</strong>: a device you do not need disappears from Windows and from the mixer's <span class="ui">+</span> dialog. Switch it on again later, and apps that had picked it find it again.</li>
+            <li><strong>Names</strong> can be 32 characters long including the tag. Quotes, backslashes and curly brackets are not allowed.</li>
+            <li><strong>Uninstall</strong> removes the devices, the SteamVR entry and the program. Steam's own two devices are never touched.</li>
+          </ul>
+          <figure class="shot narrow">
+            <img src="assets/docs/setup-uninstall.webp" srcset="assets/docs/setup-uninstall-half.webp 450w, assets/docs/setup-uninstall.webp 900w" sizes="(max-width: 700px) 100vw, 640px" width="900" height="700" loading="lazy" decoding="async" alt="The question before uninstalling, with a checkbox to also delete the settings.">
+          </figure>
+          <p>Without the setup, the same works in PowerShell, with the default names and all eight devices:</p>
+          <div class="command"><code>irm https://frame-audio-mixer.marcus-universe.com/get-windows | iex</code><button type="button" data-doc-copy>Copy</button></div>
           <h3 id="pc-link-linux">Install on Linux</h3>
           <p>Ubuntu 22.10 or newer, Fedora and Arch, with PipeWire as the sound server. <code>pactl info | grep "Server Name"</code> should say “PulseAudio (on PipeWire …)”. Install as your normal user:</p>
           <div class="command"><code>curl -fsSL https://frame-audio-mixer.marcus-universe.com/get-linux | sh</code><button type="button" data-doc-copy>Copy</button></div>
-          <p>On Linux the eight devices exist while the add-on runs, which is while SteamVR runs. Nothing is installed into the sound system.</p>
+          <p>On Linux the eight devices exist while the add-on runs, which is while SteamVR runs. Nothing is installed into the sound system. To name them or leave some out, edit <code>mic_names</code>, <code>output_names</code>, <code>mics_installed</code> and <code>outputs_installed</code> in <code>~/.config/frame-audio-link/config.json</code>; a running add-on notices the change.</p>
           <h3 id="pc-link-use">Use it</h3>
           <ul>
             <li>Make sure the add-on is on: SteamVR Settings, <span class="ui">Startup / Shutdown</span>, <span class="ui">Choose Startup Overlay Apps</span>, <span class="ui">Frame Audio Link</span>.</li>
-            <li><strong>Headset to PC</strong>: route a strip to <span class="route">B1</span>–<span class="route">B4</span>, then pick “Steam Streaming Mic B1” on the PC.</li>
-            <li><strong>PC to headset</strong>: let an app play on “Steam Streaming Out PC1”, then press <span class="ui">+</span> in the mixer and pick <span class="ui">PC1</span>.</li>
+            <li><strong>Headset to PC</strong>: route a strip to <span class="route">B1</span>–<span class="route">B4</span>, then pick the device with that tag on the PC, such as “B1 Discord”.</li>
+            <li><strong>PC to headset</strong>: let an app play on “PC1 Game”, then press <span class="ui">+</span> in the mixer and pick <span class="ui">PC1 Game</span>.</li>
           </ul>
           <figure class="shot">
-            <img src="assets/docs/audio-link.webp" width="1200" height="760" loading="lazy" decoding="async" alt="The Audio Link tab in the SteamVR dashboard: four microphone tiles B1 to B4 and four output tiles PC1 to PC4, each with an on/off switch.">
+            <img src="assets/docs/audio-link.webp" srcset="assets/docs/audio-link-half.webp 600w, assets/docs/audio-link.webp 1200w" sizes="(max-width: 860px) 100vw, 800px" width="1200" height="760" loading="lazy" decoding="async" alt="The Audio Link tab in the SteamVR dashboard: four microphone tiles B1 to B4 and four output tiles PC1 to PC4 with their names, each with an on/off switch.">
             <figcaption>The Audio Link tab in the SteamVR dashboard. A stream that is off uses no network bandwidth.</figcaption>
           </figure>
           <p>In the mixer, each B output and each PC channel shows the PC icon while a PC is linked. The icon is struck through when that stream is switched off on the PC.</p>
@@ -313,7 +377,7 @@
             </details>
             <details>
               <summary>Audio Link keeps saying “Searching”</summary>
-              <p>Start wireless streaming and make sure the mixer on the headset is version 2.2 or newer. The headset only answers the PC it streams from. If it says a sound device is not installed, run <strong>install.cmd</strong> again on Windows.</p>
+              <p>Start wireless streaming and make sure the mixer on the headset is version 2.2 or newer; names need 2.3. The headset only answers the PC it streams from. If it says a sound device is not installed, open <strong>Frame Audio Link Setup</strong> on Windows and press <span class="ui">Apply changes</span>.</p>
             </details>
             <details>
               <summary>Should I restart PipeWire to fix sound?</summary>
@@ -399,7 +463,7 @@
             <li><strong>Routen.</strong> Schalte <span class="route">PC</span> ein, um den Kanal an den PC zu schicken, <span class="route">A1</span>, um ihn im Headset zu hören, oder <span class="route">B1</span> für ein virtuelles Mikrofon. Die Lautstärke stellst du mit dem Fader ein.</li>
           </ol>
           <figure class="shot">
-            <img src="assets/docs/mixer-de.webp" width="1200" height="788" loading="lazy" decoding="async" alt="Das Panel: links die Eingänge mit Fader und Routing-Tasten, rechts der Ausgänge-Bereich mit Mix Check und den Ausgangsfadern.">
+            <img src="assets/docs/mixer-de.webp" srcset="assets/docs/mixer-de-half.webp 600w, assets/docs/mixer-de.webp 1200w" sizes="(max-width: 860px) 100vw, 800px" width="1200" height="788" loading="lazy" decoding="async" alt="Das Panel: links Mikrofon, Music, Soundboard und PC1 Game mit Fader und Routing-Tasten, rechts die Ausgänge mit Mix Check.">
             <figcaption>Das Panel. Links die Eingänge, rechts der Bereich für die Ausgänge.</figcaption>
           </figure>
         </section>
@@ -416,6 +480,10 @@
             <dt>Fußzeile</dt>
             <dd>Sprache, das Zahnrad für die <a href="#settings">Einstellungen</a>, <span class="ui">Mit SteamVR starten</span> und <span class="ui">Beenden</span>. Beenden braucht einen zweiten Druck innerhalb von drei Sekunden.</dd>
           </dl>
+          <figure class="shot">
+            <img src="assets/docs/rows-de.webp" srcset="assets/docs/rows-de-half.webp 600w, assets/docs/rows-de.webp 1200w" sizes="(max-width: 860px) 100vw, 800px" width="1200" height="788" loading="lazy" decoding="async" alt="Das Panel mit Eingängen als Zeilen und Ausgängen als Spalten.">
+            <figcaption>Dasselbe Setup mit den Eingängen als Zeilen und den Ausgängen als Spalten.</figcaption>
+          </figure>
         </section>
 
         <section>
@@ -427,19 +495,23 @@
             <li><span class="ui">Frame-Mikrofon</span> ist das Frame-Mikrofon nach Valves Rauschunterdrückung, Echounterdrückung und EQ, die Frame Mic Tuner steuert.</li>
             <li>Jedes andere angeschlossene Mikrofon, etwa ein USB-Mikrofon.</li>
           </ul>
+          <figure class="shot narrow">
+            <img src="assets/docs/microphone-de.webp" srcset="assets/docs/microphone-de-half.webp 440w, assets/docs/microphone-de.webp 880w" sizes="(max-width: 700px) 100vw, 640px" width="880" height="440" loading="lazy" decoding="async" alt="Die Mikrofon-Auswahl mit Systemstandard, Frame-Mikrofon und einem USB-Mikrofon.">
+            <figcaption>Die Mikrofon-Auswahl. Das benutzte ist hervorgehoben.</figcaption>
+          </figure>
           <p>Der Mikrofon-Fader gibt bei 0 dB 12 dB Verstärkung dazu, weil eine Stimme deutlich leiser ist als App-Ton. Standardmäßig geht das Mikrofon nur an den PC, damit die Lautsprecher deine Stimme nie zurückspielen.</p>
           <h3 id="channels">Kanäle</h3>
           <p>Ein Kanal ist ein benannter Ausgang, auf den Apps der Frame spielen können, mit eigenem Kanalzug im Mixer. Bis zu 32 sind möglich. Drücke <span class="ui">+</span>, um einen hinzuzufügen:</p>
           <ul>
             <li><strong>Vorschläge</strong> links: Soundboard, Music, Video, Browser, Game oder <span class="ui">Eigener Name</span>.</li>
             <li><strong>Läuft</strong> rechts: eine App, die gerade spielt oder verbunden ist. Der Kanal bekommt Namen und Symbol der App, und die App wird an ihn gebunden. Sie landet also jedes Mal dort.</li>
-            <li><strong>PC1 bis PC4</strong>: Ausgänge deines PCs, gesendet vom <a href="#pc-link">PC-Audio-Link</a>.</li>
+            <li><strong>PC1 bis PC4</strong>: Ausgänge deines PCs, gesendet vom <a href="#pc-link">PC-Audio-Link</a>. Sie tragen die Namen, die du ihnen am PC gegeben hast, etwa „PC1 Game“.</li>
           </ul>
           <figure class="shot narrow">
-            <img src="assets/docs/add-channel-de.webp" width="1200" height="788" loading="lazy" decoding="async" alt="Der Dialog zum Hinzufügen eines Kanals mit Vorschlägen links und PC3, PC4 und laufenden Apps rechts.">
-            <figcaption>Kanal hinzufügen. PC-Ausgänge ohne eigenen Kanal stehen unter „Läuft“ ganz oben.</figcaption>
+            <img src="assets/docs/add-channel-de.webp" srcset="assets/docs/add-channel-de-half.webp 570w, assets/docs/add-channel-de.webp 1140w" sizes="(max-width: 700px) 100vw, 640px" width="1140" height="732" loading="lazy" decoding="async" alt="Der Dialog zum Hinzufügen: links Vorschläge, rechts PC2 Music, PC3 Browser und laufende Apps.">
+            <figcaption>Kanal hinzufügen. PC-Ausgänge ohne eigenen Kanal stehen rechts ganz oben, mit den Namen vom PC.</figcaption>
           </figure>
-          <p>Tippe auf den Namen eines Kanals, um ihn mit der Dashboard-Tastatur umzubenennen. Das <span class="ui">×</span> entfernt ihn beim zweiten Druck. Namen sind eine Zeile mit bis zu 32 Zeichen, und zwei Kanäle können nicht gleich heißen.</p>
+          <p>Tippe auf den Namen eines Kanals, um ihn mit der Dashboard-Tastatur umzubenennen. Das <span class="ui">×</span> entfernt ihn beim zweiten Druck. Namen sind eine Zeile mit bis zu 32 Zeichen, und zwei Kanäle können nicht gleich heißen. Ein PC-Kanal lässt sich hier nicht umbenennen: Sein Name kommt aus dem <a href="#pc-link-names">Setup am PC</a>.</p>
           <h3 id="strip">Ein Kanalzug von oben nach unten</h3>
           <dl class="parts">
             <dt>Fader</dt><dd>Von Stille bis +12 dB, mit Rastpunkt bei 0 dB. Die Anzeige daneben zeigt die Spitzen links und rechts von +6 bis −48.</dd>
@@ -456,14 +528,22 @@
             <dt>PC-Streaming-Mikrofon</dt><dd>Immer da. Das nimmt dein PC beim Streamen als <strong>Steam Streaming Microphone</strong> auf. In PipeWire ist es die Quelle <code>frame_amix_source</code>, „Frame Mix“.</dd>
             <dt>A1 Frame-Lautsprecher</dt><dd>Was du im Headset hörst.</dd>
             <dt>A2 Bluetooth, A3 USB</dt><dd>Sichtbar, solange so ein Gerät verbunden ist. Jedes kann eine eigene Mischung bekommen, etwa Musik nur auf den Bluetooth-Kopfhörern.</dd>
-            <dt>B1–B4</dt><dd>Virtuelle Mikrofone. Apps auf der Frame können sie aufnehmen, und mit dem <a href="#pc-link">PC-Audio-Link</a> kommen sie auch am PC an. Tippe auf den Namen, um einem einen Namen wie „Discord“ zu geben.</dd>
+            <dt>B1–B4</dt><dd>Virtuelle Mikrofone. Apps auf der Frame können sie aufnehmen, und mit dem <a href="#pc-link">PC-Audio-Link</a> kommen sie auch am PC an. Tippe auf den Namen, um einem einen Namen wie „Discord“ zu geben. Sobald ein PC mit Frame Audio Link verbunden war, kommen die Namen aus dem <a href="#pc-link-names">Setup am PC</a> und sind hier gesperrt.</dd>
           </dl>
+          <figure class="shot">
+            <img src="assets/docs/outputs-de.webp" srcset="assets/docs/outputs-de-half.webp 600w, assets/docs/outputs-de.webp 1200w" sizes="(max-width: 860px) 100vw, 800px" width="1200" height="788" loading="lazy" decoding="async" alt="Der Ausgänge-Bereich mit Bluetooth, B1 Discord und B2 OBS.">
+            <figcaption>Der Ausgänge-Bereich, gescrollt zu den virtuellen Mikrofonen. Das PC-Symbol zeigt, welche dein PC nutzt.</figcaption>
+          </figure>
           <p class="aside-note warn">Wenn du über die Frame-Lautsprecher hörst, schalte in Frame Mic Tuner die Echounterdrückung ein. Sonst hört das Mikrofon die Lautsprecher, und der PC bekommt den App-Ton doppelt: einmal aus der Mischung und einmal durch die Luft. Der Ausgänge-Bereich weist darauf hin.</p>
         </section>
 
         <section>
           <h2 id="effects">Effekte</h2>
           <p>FX1 und FX2 sind zwei Effektketten mit je bis zu drei Effekten nacheinander. Schalte <span class="route">FX1</span> oder <span class="route">FX2</span> in einem Kanalzug ein, dann läuft die Kette in diesem Kanalzug: Das Ergebnis ersetzt seinen Ton auf allen seinen Ausgängen. Sind beide an, kommt FX1 zuerst. Jeder Bus hat einen Pegel-Fader nach seiner Kette.</p>
+          <figure class="shot">
+            <img src="assets/docs/effects-de.webp" srcset="assets/docs/effects-de-half.webp 600w, assets/docs/effects-de.webp 1200w" sizes="(max-width: 860px) 100vw, 800px" width="1200" height="788" loading="lazy" decoding="async" alt="FX1 mit Hall und Kompressor. Die Regler des Halls für Größe, Abfall und Mix sind offen.">
+            <figcaption>FX1 mit zwei Effekten. Soundboard läuft hindurch, weil seine Taste FX1 leuchtet.</figcaption>
+          </figure>
           <div class="table-scroll">
             <table>
               <thead><tr><th scope="col">Effekt</th><th scope="col">Was er macht</th></tr></thead>
@@ -480,8 +560,16 @@
           </div>
           <h3 id="eq">Der parametrische EQ</h3>
           <p>Drücke bei einem EQ <span class="ui">Bearbeiten</span>, um sein Blatt zu öffnen. Ziehe einen Punkt auf der Kurve, oder wähle ein Band und nutze die Regler für Frequenz, Verstärkung und Güte. Der tiefste Punkt kann Glocke, Kuhschwanz oder Hochpass sein, der höchste Glocke, Kuhschwanz oder Tiefpass. Das Spektrum hinter der Kurve gibt es als Linie, Fläche, Balken oder Wärmebild, oder abgeschaltet.</p>
+          <figure class="shot">
+            <img src="assets/docs/eq-de.webp" srcset="assets/docs/eq-de-half.webp 570w, assets/docs/eq-de.webp 1140w" sizes="(max-width: 860px) 100vw, 800px" width="1140" height="756" loading="lazy" decoding="async" alt="Der parametrische EQ mit sechs Punkten auf der Kurve und gefülltem Spektrum dahinter.">
+            <figcaption>Sechs Punkte auf der Kurve, dahinter das Live-Spektrum.</figcaption>
+          </figure>
           <h3 id="pitcher">Der Pitcher</h3>
           <p>Mit festgehaltenen Formanten klingt eine verschobene Stimme wie eine andere Person. Folgen die Formanten der Tonhöhe, entsteht der klassische Mickymaus-Effekt. Zu den Presets gehören Mann zu Frau, Mann zu Mädchen, Frau zu Mann und Mädchen zu Mann. Die Tonhöhe rastet auf ganze Halbtöne ein, wenn du das nicht abschaltest.</p>
+          <figure class="shot">
+            <img src="assets/docs/pitcher-de.webp" srcset="assets/docs/pitcher-de-half.webp 600w, assets/docs/pitcher-de.webp 1200w" sizes="(max-width: 860px) 100vw, 800px" width="1200" height="788" loading="lazy" decoding="async" alt="FX2 mit dem Pitcher und dem Preset Mann zu Frau: Halbtöne +6, Formant +3.">
+            <figcaption>Der Pitcher mit dem Preset „Mann zu Frau“.</figcaption>
+          </figure>
           <h3 id="vst">VST3-Plugins</h3>
           <p>Lege Plugins auf dem Headset in <code>~/.vst3</code> ab, oder wähle in den Einstellungen einen anderen Ordner, und drücke <span class="ui">Scannen</span>. Jedes Plugin läuft in einem eigenen Prozess, ein abstürzendes Plugin kann die Mischung also nicht mitreißen.</p>
           <ul>
@@ -489,6 +577,10 @@
             <li>Linux-Plugins für ARM64 laufen direkt. Linux-x64-Plugins laufen nicht.</li>
             <li>Ein Plugin bearbeitet den ersten Kanalzug, der seinen Bus nutzt, und wird bei den anderen umgangen.</li>
           </ul>
+          <figure class="shot narrow">
+            <img src="assets/docs/vst-de.webp" srcset="assets/docs/vst-de-half.webp 390w, assets/docs/vst-de.webp 780w" sizes="(max-width: 700px) 100vw, 640px" width="780" height="700" loading="lazy" decoding="async" alt="Der VST-Dialog mit Plugin-Ordner, Scannen-Taste und zwei Plugins, eines für Windows und ein natives.">
+            <figcaption>Der Scan listet jedes Plugin auf und ob es laufen kann.</figcaption>
+          </figure>
         </section>
 
         <section>
@@ -499,6 +591,10 @@
             <li>Drücke <span class="ui">Aufnahme</span> und sprich oder spiel etwas ab. Eine Aufnahme ist bis zu 10 Sekunden lang.</li>
             <li>Wähle neben <span class="ui">Wiedergabe</span>, wo du hören willst, und drücke <span class="ui">Wiedergabe</span>. <span class="ui">Pause</span> hält an der Stelle an.</li>
           </ol>
+          <figure class="shot">
+            <img src="assets/docs/mix-check-record-de.webp" srcset="assets/docs/mix-check-record-de-half.webp 600w, assets/docs/mix-check-record-de.webp 1200w" sizes="(max-width: 860px) 100vw, 800px" width="1200" height="788" loading="lazy" decoding="async" alt="Mix Check während der Aufnahme: Stopp-Taste, Zeit bei 4,2 von 10 Sekunden und Pegelbalken.">
+            <figcaption>Aufnahme des PC-Streaming-Mikrofons. Der Balken zeigt den Pegel.</figcaption>
+          </figure>
           <p>Während eine Aufnahme im Headset spielt, ist dein Mikrofon aus der Mischung genommen, damit nichts rückkoppelt. Eine neue Aufnahme ersetzt die alte.</p>
         </section>
 
@@ -506,7 +602,7 @@
           <h2 id="signal-flow">Signalfluss</h2>
           <p><span class="ui">Signalfluss</span> in der Kopfzeile zeichnet die ganze Mischung als Karte: Quellen, Kanalzüge, Ausgänge und die Geräte, die sie erreichen. Jede Route wird gegen die echten Verbindungen in PipeWire geprüft.</p>
           <figure class="shot">
-            <img src="assets/docs/signal-flow-de.webp" width="1200" height="788" loading="lazy" decoding="async" alt="Die Signalfluss-Karte mit vier Spalten: Quellen, Mixer, Ausgänge und Geräte, verbunden durch Linien.">
+            <img src="assets/docs/signal-flow-de.webp" srcset="assets/docs/signal-flow-de-half.webp 600w, assets/docs/signal-flow-de.webp 1200w" sizes="(max-width: 860px) 100vw, 800px" width="1200" height="788" loading="lazy" decoding="async" alt="Die Signalfluss-Karte mit vier Spalten: Quellen, Mixer, Ausgänge und Geräte, verbunden durch Linien.">
             <figcaption>Eine durchgezogene Linie ist verbunden. Eine rot gestrichelte Linie ist eine Route, deren Verbindung fehlt.</figcaption>
           </figure>
           <ul>
@@ -522,61 +618,90 @@
           <p>Ein Projekt ist ein gespeichertes Setup: Kanäle, Bindungen, Routen, Effekte und Pegel. Damit wechselst du etwa zwischen einem Streaming- und einem Gaming-Setup.</p>
           <ul>
             <li>Drücke den Ordner in der Kopfzeile, dann <span class="ui">Speichern</span>, und gib dem Projekt einen Namen.</li>
-            <li>Drücke ein Projekt, um es zu laden. Sprache, Farbe und Layout bleiben, wie sie sind.</li>
+            <li>Drücke ein Projekt, um es zu laden. Sprache, Theme und Layout bleiben, wie sie sind.</li>
             <li>Das <span class="ui">×</span> löscht ein Projekt beim zweiten Druck.</li>
           </ul>
+          <figure class="shot narrow">
+            <img src="assets/docs/projects-de.webp" srcset="assets/docs/projects-de-half.webp 340w, assets/docs/projects-de.webp 680w" sizes="(max-width: 700px) 100vw, 640px" width="680" height="580" loading="lazy" decoding="async" alt="Der Projekte-Dialog mit Speichern-Taste und drei gespeicherten Projekten.">
+          </figure>
         </section>
 
         <section>
           <h2 id="settings">Einstellungen und Ansicht</h2>
           <div class="split">
             <ul>
-              <li><strong>Farbe</strong>: Blau oder Pink, für das Panel und sein Dashboard-Symbol.</li>
+              <li><strong>Theme</strong>: die Farben des Panels. Siehe <a href="#themes">Themes</a>.</li>
               <li><strong>Pegelanzeige</strong>: aus spart etwas Rechenzeit.</li>
               <li><strong>PC-Audio-Link</strong>: an oder aus, darunter der Name des verbundenen PCs.</li>
               <li><strong>VST-Plugins</strong>: Plugin-Ordner und Scan.</li>
               <li><strong>Sprache</strong>: Englisch, Japanisch, Chinesisch, Deutsch, Französisch, Spanisch und Italienisch, in der Fußzeile.</li>
               <li><strong>Breitbild</strong> und die zwei <strong>Layout</strong>-Tasten, in der Kopfzeile und über jedem Bereich.</li>
             </ul>
-            <figure class="shot small">
-              <img src="assets/docs/settings-de.webp" width="664" height="388" loading="lazy" decoding="async" alt="App-Einstellungen mit Farbe, Pegelanzeige, PC-Audio-Link und VST-Plugins.">
-            </figure>
+          <figure class="shot small">
+            <img src="assets/docs/settings-de.webp" srcset="assets/docs/settings-de-half.webp 320w, assets/docs/settings-de.webp 640w" sizes="300px" width="640" height="364" loading="lazy" decoding="async" alt="App-Einstellungen mit Theme, Pegelanzeige, PC-Audio-Link und VST-Plugins.">
+          </figure>
           </div>
+          <h3 id="themes">Themes</h3>
+          <p>Die Taste neben <span class="ui">Theme</span> zeigt deinen Mixer in jedem Theme. Es gibt elf, jedes in einer dunklen und einer hellen Version: Blau, Rosa, Catppuccin, Nord, Synthwave, Matrix, Nightcall, Dracula, Tokyo Night, Monokai und Rosé Pine. Ein Druck wendet eines sofort an; <span class="ui">Dunkel</span> und <span class="ui">Hell</span> schalten alle um.</p>
+          <figure class="shot">
+            <img src="assets/docs/themes-de.webp" srcset="assets/docs/themes-de-half.webp 555w, assets/docs/themes-de.webp 1110w" sizes="(max-width: 860px) 100vw, 800px" width="1110" height="738" loading="lazy" decoding="async" alt="Der Theme-Dialog mit elf Themes als kleine Bilder und einem Schalter für Dunkel und Hell.">
+            <figcaption>Der Theme-Dialog. Der Rahmen markiert das benutzte Theme.</figcaption>
+          </figure>
         </section>
 
         <section>
           <h2 id="pc-link">PC-Audio-Link</h2>
-          <p><strong>Frame Audio Link</strong> ist ein SteamVR-Add-on für den PC, von dem du streamst. Damit bekommt dein PC acht weitere Audiogeräte neben Steams eigenen:</p>
+          <p><strong>Frame Audio Link</strong> ist ein SteamVR-Add-on für den PC, von dem du streamst. Damit bekommt dein PC bis zu acht weitere Audiogeräte neben Steams eigenen. Du bestimmst, wie viele es sind und wie sie heißen:</p>
           <div class="table-scroll">
             <table>
               <thead><tr><th scope="col">Am PC</th><th scope="col">Was darauf läuft</th></tr></thead>
               <tbody>
-                <tr><th scope="row">Steam Streaming Mic B1–B4</th><td>Mikrofone mit B1–B4 des Mixers. Wähle sie in Discord, OBS oder einem Spiel.</td></tr>
-                <tr><th scope="row">Steam Streaming Out PC1–PC4</th><td>Ausgänge. Was darauf spielt, lässt sich im Mixer als Kanal PC1–PC4 hinzufügen.</td></tr>
+                <tr><th scope="row">B1–B4</th><td>Mikrofone mit B1–B4 des Mixers. Wähle sie in Discord, OBS oder einem Spiel.</td></tr>
+                <tr><th scope="row">PC1–PC4</th><td>Ausgänge. Was darauf spielt, lässt sich im Mixer als Kanal PC1–PC4 hinzufügen.</td></tr>
               </tbody>
             </table>
           </div>
           <h3 id="pc-link-windows">Unter Windows installieren</h3>
           <ol class="steps">
-            <li>Lade <a href="https://github.com/marcus-universe/frame-audio-mixer/releases/latest/download/frame-audio-link-windows-x86_64.zip"><code>frame-audio-link-windows-x86_64.zip</code></a> herunter und entpacke es.</li>
-            <li>Doppelklicke <strong>install.cmd</strong>. Windows fragt einmal nach Administratorrechten: Dieser Schritt legt die acht Geräte an.</li>
+            <li><a href="download.html#pc">Lade das Setup herunter</a> und starte es. Es ist noch nicht signiert, deshalb zeigt Windows vielleicht „Der Computer wurde durch Windows geschützt“: Wähle <span class="ui">Weitere Informationen</span>, dann <span class="ui">Trotzdem ausführen</span>.</li>
+            <li>Wähle, wie viele Mikrofone und Ausgänge du willst, und gib jedem einen Namen. Das <strong>B1</strong> oder <strong>PC1</strong> davor steht immer da.</li>
+            <li>Drücke <span class="ui">Installieren</span>. Windows fragt einmal nach Administratorrechten: Dieser Schritt legt die Geräte an.</li>
             <li>Starte SteamVR. Das Add-on startet mit.</li>
           </ol>
-          <p>Oder in PowerShell:</p>
-          <div class="command"><code>irm https://frame-audio-mixer.marcus-universe.com/get-windows | iex</code><button type="button" data-doc-copy>Kopieren</button></div>
+          <figure class="shot">
+            <img src="assets/docs/setup-install-de.webp" srcset="assets/docs/setup-install-de-half.webp 450w, assets/docs/setup-install-de.webp 900w" sizes="(max-width: 860px) 100vw, 800px" width="900" height="700" loading="lazy" decoding="async" alt="Das Setup mit vier Mikrofonen B1 bis B4 und vier Ausgängen PC1 bis PC4, jeweils mit Schalter und Namensfeld.">
+            <figcaption>Das Setup auf einem PC ohne Frame Audio Link.</figcaption>
+          </figure>
           <p>Die Geräte sind weitere Instanzen der beiden Audiotreiber, die Steam schon installiert hat. Es kommt kein neuer Treiber dazu. Steam installiert diese Treiber, sobald Remote Play oder kabelloses VR-Streaming zum ersten Mal benutzt wird.</p>
+          <h3 id="pc-link-names">Geräte umbenennen, abschalten oder entfernen</h3>
+          <p>Öffne im Startmenü <strong>Frame Audio Link Setup</strong>. Es zeigt die Geräte so, wie sie auf diesem PC sind.</p>
+          <figure class="shot">
+            <img src="assets/docs/setup-change-de.webp" srcset="assets/docs/setup-change-de-half.webp 450w, assets/docs/setup-change-de.webp 900w" sizes="(max-width: 860px) 100vw, 800px" width="900" height="700" loading="lazy" decoding="async" alt="Das Setup mit B1 Discord, B2 OBS, PC1 Game, PC2 Spotify und PC3 Browser. Drei Geräte sind abgeschaltet.">
+            <figcaption>Eine Installation ändern. Unter jedem Namen steht, was Windows anzeigen wird.</figcaption>
+          </figure>
+          <ul>
+            <li><strong>Umbenennen</strong>: Tippe einen anderen Namen und drücke <span class="ui">Änderungen übernehmen</span>. Apps, die das Gerät benutzen, behalten es. Frame Audio Mixer auf dem Headset übernimmt den neuen Namen, sobald es verbunden ist.</li>
+            <li><strong>Abschalten</strong>: Ein Gerät, das du nicht brauchst, verschwindet aus Windows und aus dem <span class="ui">+</span>-Dialog des Mixers. Schalte es später wieder ein, dann finden es die Apps wieder, die es ausgewählt hatten.</li>
+            <li><strong>Namen</strong> dürfen samt Kürzel 32 Zeichen lang sein. Anführungszeichen, Backslash und geschweifte Klammern sind nicht erlaubt.</li>
+            <li><strong>Deinstallieren</strong> entfernt die Geräte, den SteamVR-Eintrag und das Programm. Steams eigene zwei Geräte werden nie angefasst.</li>
+          </ul>
+          <figure class="shot narrow">
+            <img src="assets/docs/setup-uninstall-de.webp" srcset="assets/docs/setup-uninstall-de-half.webp 450w, assets/docs/setup-uninstall-de.webp 900w" sizes="(max-width: 700px) 100vw, 640px" width="900" height="700" loading="lazy" decoding="async" alt="Die Rückfrage vor dem Deinstallieren, mit einem Häkchen, um auch die Einstellungen zu löschen.">
+          </figure>
+          <p>Ohne Setup geht dasselbe in PowerShell, mit den Standardnamen und allen acht Geräten:</p>
+          <div class="command"><code>irm https://frame-audio-mixer.marcus-universe.com/get-windows | iex</code><button type="button" data-doc-copy>Kopieren</button></div>
           <h3 id="pc-link-linux">Unter Linux installieren</h3>
           <p>Ubuntu 22.10 oder neuer, Fedora und Arch, mit PipeWire als Soundserver. <code>pactl info | grep "Server Name"</code> sollte „PulseAudio (on PipeWire …)“ zeigen. Als normaler Benutzer installieren:</p>
           <div class="command"><code>curl -fsSL https://frame-audio-mixer.marcus-universe.com/get-linux | sh</code><button type="button" data-doc-copy>Kopieren</button></div>
-          <p>Unter Linux gibt es die acht Geräte, solange das Add-on läuft, also solange SteamVR läuft. Am Soundsystem wird nichts installiert.</p>
+          <p>Unter Linux gibt es die acht Geräte, solange das Add-on läuft, also solange SteamVR läuft. Am Soundsystem wird nichts installiert. Um sie zu benennen oder welche wegzulassen, bearbeite <code>mic_names</code>, <code>output_names</code>, <code>mics_installed</code> und <code>outputs_installed</code> in <code>~/.config/frame-audio-link/config.json</code>; ein laufendes Add-on bemerkt die Änderung.</p>
           <h3 id="pc-link-use">Benutzen</h3>
           <ul>
             <li>Prüfe, ob das Add-on an ist: SteamVR-Einstellungen, <span class="ui">Starten/Beenden</span>, <span class="ui">Startanwendungen für Overlay auswählen</span>, <span class="ui">Frame Audio Link</span>.</li>
-            <li><strong>Vom Headset zum PC</strong>: Route einen Kanalzug auf <span class="route">B1</span>–<span class="route">B4</span> und wähle am PC „Steam Streaming Mic B1“.</li>
-            <li><strong>Vom PC zum Headset</strong>: Lass eine App auf „Steam Streaming Out PC1“ spielen, drücke im Mixer <span class="ui">+</span> und wähle <span class="ui">PC1</span>.</li>
+            <li><strong>Vom Headset zum PC</strong>: Route einen Kanalzug auf <span class="route">B1</span>–<span class="route">B4</span> und wähle am PC das Gerät mit diesem Kürzel, etwa „B1 Discord“.</li>
+            <li><strong>Vom PC zum Headset</strong>: Lass eine App auf „PC1 Game“ spielen, drücke im Mixer <span class="ui">+</span> und wähle <span class="ui">PC1 Game</span>.</li>
           </ul>
           <figure class="shot">
-            <img src="assets/docs/audio-link-de.webp" width="1200" height="760" loading="lazy" decoding="async" alt="Der Tab Audio Link im SteamVR-Dashboard: vier Mikrofon-Kacheln B1 bis B4 und vier Ausgangs-Kacheln PC1 bis PC4, jede mit einem Schalter.">
+            <img src="assets/docs/audio-link-de.webp" srcset="assets/docs/audio-link-de-half.webp 600w, assets/docs/audio-link-de.webp 1200w" sizes="(max-width: 860px) 100vw, 800px" width="1200" height="760" loading="lazy" decoding="async" alt="Der Tab Audio Link im SteamVR-Dashboard: vier Mikrofon-Kacheln B1 bis B4 und vier Ausgangs-Kacheln PC1 bis PC4 mit ihren Namen, jede mit einem Schalter.">
             <figcaption>Der Tab „Audio Link“ im SteamVR-Dashboard. Ein ausgeschalteter Stream belegt keine Bandbreite.</figcaption>
           </figure>
           <p>Im Mixer zeigen jeder B-Ausgang und jeder PC-Kanal das PC-Symbol, solange ein PC verbunden ist. Es ist durchgestrichen, wenn dieser Stream am PC ausgeschaltet ist.</p>
@@ -610,7 +735,7 @@
             </details>
             <details>
               <summary>Audio Link zeigt immer „Headset wird gesucht“</summary>
-              <p>Starte das kabellose Streaming und stelle sicher, dass der Mixer auf dem Headset Version 2.2 oder neuer ist. Das Headset antwortet nur dem PC, von dem es streamt. Meldet es ein fehlendes Audiogerät, führe unter Windows <strong>install.cmd</strong> erneut aus.</p>
+              <p>Starte das kabellose Streaming und stelle sicher, dass der Mixer auf dem Headset Version 2.2 oder neuer ist; für die Namen braucht es 2.3. Das Headset antwortet nur dem PC, von dem es streamt. Meldet es ein fehlendes Audiogerät, öffne unter Windows <strong>Frame Audio Link Setup</strong> und drücke <span class="ui">Änderungen übernehmen</span>.</p>
             </details>
             <details>
               <summary>Soll ich PipeWire neu starten, um den Ton zu reparieren?</summary>
@@ -650,8 +775,8 @@
     <a href="imprint.html" data-i18n="imprint">Imprint</a>
     <a href="https://github.com/marcus-universe/frame-audio-mixer/blob/main/LICENSE">MIT</a>
   </footer>
-  <script src="js/i18n.js?v=20261113e"></script>
-  <script src="js/site.js?v=20261113e"></script>
-  <script src="js/docs.js?v=20261113e"></script>
+  <script src="js/i18n.js?v=20261223b"></script>
+  <script src="js/site.js?v=20261223b"></script>
+  <script src="js/docs.js?v=20261223b"></script>
 </body>
 </html>
