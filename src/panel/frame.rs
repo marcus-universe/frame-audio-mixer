@@ -8,6 +8,7 @@ use super::{apps, dialogs, eq, flow, footer, fx, menu, mix, outputs, rail, vst};
 use super::{Drawer, Overlay, Page, Panel};
 use crate::draw::{self, ButtonKind, Font, Fonts, Rect, BUTTON, TITLE, theme};
 use crate::i18n;
+use crate::updater::{UpdateState, UpdateView, VERSION};
 use crate::worker::{CheckPhase, Snapshot};
 use cairo::Context;
 use std::collections::HashMap;
@@ -17,6 +18,7 @@ use std::time::Duration;
 const HEADER_BUTTON: f64 = 48.0;
 const HEADER_GAP: f64 = 12.0;
 const HEADER_GLYPH: f64 = 22.0;
+const VERSION_FONT: Font = Font::regular(15.0);
 
 impl Panel {
     /// The frame as RGBA bytes, for the overlay texture.
@@ -73,7 +75,7 @@ impl Panel {
     /// The panel without anything open on top.
     fn base(&mut self, ui: &mut Ui, snap: &Snapshot, peaks: &HashMap<String, f32>) {
         ui.fill(self.window(), 28.0, theme().bg);
-        self.header(ui);
+        self.header(ui, &snap.update);
         self.page(ui, snap, peaks);
         footer::draw(self, ui, snap.autostart);
     }
@@ -193,15 +195,33 @@ impl Panel {
         }
     }
 
-    /// Logo and title on the left. On the right the Mix page offers Expand, Projects,
-    /// Signal Flow and Apps; every other page offers the way back.
-    fn header(&mut self, ui: &mut Ui) {
+    /// Logo, title, version and what the updater has to offer on the left. On the right
+    /// the Mix page offers Expand, Projects, Signal Flow and Apps; every other page
+    /// offers the way back.
+    fn header(&mut self, ui: &mut Ui, update: &UpdateView) {
         let t = ui.t;
         let mid = MARGIN + HEADER_H / 2.0;
         let top = mid - HEADER_BUTTON / 2.0;
         let logo = crate::brand::icon_png(draw::theme_info(&self.config.accent).pink_logo, 128);
         draw::paint_png_bytes(ui.cr, logo, Rect::square(MARGIN, mid - 18.0, 36.0));
-        ui.label_mid(TITLE, theme().text, MARGIN + 50.0, mid, t.title);
+        let title_x = MARGIN + 50.0;
+        ui.label_mid(TITLE, theme().text, title_x, mid, t.title);
+        let version = format!("v{VERSION}");
+        let version_x = title_x + ui.text_width(TITLE, t.title) + 12.0;
+        // On the title's baseline, not on its middle.
+        ui.label_mid(VERSION_FONT, theme().muted, version_x, mid + 3.0, &version);
+        let offer = match update.state {
+            // The Apps page has both buttons itself.
+            _ if self.page == Page::Apps => None,
+            UpdateState::Installed => Some((t.restart_app, Hit::RestartApp)),
+            _ if update.can_install() => Some((t.apps_available, Hit::Page(Page::Apps))),
+            _ => None,
+        };
+        if let Some((caption, hit)) = offer {
+            let x = version_x + ui.text_width(VERSION_FONT, &version) + 20.0;
+            let rect = Rect::new(x, top + 4.0, ui.text_width(BUTTON, caption) + 40.0, HEADER_BUTTON - 8.0);
+            ui.button_hot(rect, caption, ButtonKind::Accent, hit);
+        }
         let (w, _) = self.size_f();
         if self.page != Page::Mix {
             let back = Rect::new(w - MARGIN - 200.0, top, 200.0, HEADER_BUTTON);

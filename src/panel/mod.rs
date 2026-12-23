@@ -230,6 +230,8 @@ pub enum Action {
     PauseTake,
     CheckUpdates,
     InstallUpdate,
+    /// Starts the version an update has just installed.
+    RestartApp,
     OpenInstaller(String),
     Autostart(bool),
     ScanVst,

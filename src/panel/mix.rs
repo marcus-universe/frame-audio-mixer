@@ -112,7 +112,7 @@ fn draw_columns(panel: &mut Panel, ui: &mut Ui, peaks: &HashMap<String, f32>, a_
     source_picker(ui, mic.inset(8.0).take_top(PICK_H), source);
     let mic_levels = [peaks.get("mic").copied().unwrap_or(0.0)];
     let config = &panel.config;
-    let fader = Fader { db: config.mic_gain_db, levels: &mic_levels, meters: config.meters, muted: config.mic_muted, glyph: FaderGlyph::Mic, snaps: true };
+    let fader = Fader { db: config.mic_gain_db, levels: &mic_levels, meters: config.meters, muted: config.mic_muted, glyph: FaderGlyph::Mic, snaps: config.snap };
     let routes = Routes { bits: config.mic_routes, to_pc: config.mic_to_pc, fx1: config.mic_send_fx1, fx2: config.mic_send_fx2 };
     cols.controls(ui, mic.x, Source::Mic, &fader, routes, a_slots, 4.0);
 
@@ -188,7 +188,7 @@ fn channel_strip(panel: &mut Panel, ui: &mut Ui, cols: &Columns, index: usize, c
         remove_glyph(ui, remove);
         ui.hot(Hit::RemoveChannel(index), remove);
     }
-    let fader = Fader { db: channel.gain_db, levels, meters: panel.config.meters, muted: channel.muted, glyph: FaderGlyph::Speaker, snaps: true };
+    let fader = Fader { db: channel.gain_db, levels, meters: panel.config.meters, muted: channel.muted, glyph: FaderGlyph::Speaker, snaps: panel.config.snap };
     cols.controls(ui, x, Source::Channel(index), &fader, Routes::of(channel), a_slots, 2.0);
 }
 
@@ -252,7 +252,7 @@ fn mic_row(panel: &Panel, ui: &mut Ui, levels: &[f32], a_slots: &[usize], source
     ui.fill(row, R_SURFACE, theme().inset);
     source_picker(ui, Rect::new(row.x + 8.0, row.y + 4.0, (row.w - 16.0).min(320.0), PICK_H), source);
     let config = &panel.config;
-    let fader = Fader { db: config.mic_gain_db, levels, meters: config.meters, muted: config.mic_muted, glyph: FaderGlyph::Mic, snaps: true };
+    let fader = Fader { db: config.mic_gain_db, levels, meters: config.meters, muted: config.mic_muted, glyph: FaderGlyph::Mic, snaps: config.snap };
     let routes = Routes { bits: config.mic_routes, to_pc: config.mic_to_pc, fx1: config.mic_send_fx1, fx2: config.mic_send_fx2 };
     row_controls(ui, row, Source::Mic, &fader, routes, a_slots);
 }
@@ -278,7 +278,7 @@ fn channel_row(panel: &mut Panel, ui: &mut Ui, index: usize, channel: &Channel, 
     let remove = Rect::square(x + w - 40.0, y + 4.0, REMOVE_S);
     remove_glyph(ui, remove);
     ui.hot(Hit::RemoveChannel(index), remove);
-    let fader = Fader { db: channel.gain_db, levels, meters: panel.config.meters, muted: channel.muted, glyph: FaderGlyph::Speaker, snaps: true };
+    let fader = Fader { db: channel.gain_db, levels, meters: panel.config.meters, muted: channel.muted, glyph: FaderGlyph::Speaker, snaps: panel.config.snap };
     row_controls(ui, row, Source::Channel(index), &fader, Routes::of(channel), a_slots);
 }
 

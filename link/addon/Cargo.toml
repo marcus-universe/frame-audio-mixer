@@ -1,6 +1,6 @@
 [package]
 name = "frame-audio-link"
-version = "2.3.1"
+version = "2.3.2"
 edition = "2021"
 license = "MIT"
 description = "SteamVR add-on: four more streaming microphones and four PC outputs for Frame Audio Mixer"

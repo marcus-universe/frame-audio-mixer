@@ -30,6 +30,8 @@ pub fn self_test() -> Result<(), String> {
             let _ = panel.render_surface(&fonts, &snap, &peaks);
         }
         drawn_hits(&fonts)?;
+        snap_switch(&fonts)?;
+        header_fits(&fonts)?;
     }
     if (draw::scroll_thumb(41.8, 800.0, 48.0) - 41.8).abs() > 0.01 {
         return Err("short scrollbar thumb".into());
@@ -37,6 +39,85 @@ pub fn self_test() -> Result<(), String> {
     flow::self_test()?;
     menu::self_test()?;
     spectrum::self_test()?;
+    Ok(())
+}
+
+/// The magnet acts on inputs as on outputs: the dots go, and a drag stops snapping.
+fn snap_switch(fonts: &draw::Fonts) -> Result<(), String> {
+    let peaks = HashMap::new();
+    for rows in [false, true] {
+        for id in [FaderId::Mic, FaderId::Channel(0), FaderId::Bus(BusId::Pc)] {
+            let mut pictures = Vec::new();
+            for snap_on in [true, false] {
+                let mut panel = Panel::demo(Lang::En);
+                panel.config.input_list = rows;
+                panel.config.list = rows;
+                let _ = panel.handle(Hit::Snap(snap_on));
+                let _ = panel.render_surface(fonts, &Snapshot::default(), &peaks);
+                let Some(area) = panel.faders.iter().find(|fader| fader.id == id).copied() else {
+                    return Err(format!("no fader {id:?}"));
+                };
+                // Half a dB beside the -12 dB mark.
+                let t = crate::config::db_to_t(-11.5);
+                let rect = area.rect;
+                let (x, y) = if area.horizontal { (rect.x + rect.w * t, rect.mid_x().min(rect.y + rect.h / 2.0)) } else { (rect.mid_x(), rect.y + rect.h * (1.0 - t)) };
+                let _ = panel.pointer(crate::overlay::MOUSE_DOWN, x, y, 1);
+                let _ = panel.pointer(crate::overlay::MOUSE_UP, x, y, 1);
+                let db = match id {
+                    FaderId::Mic => panel.config.mic_gain_db,
+                    FaderId::Channel(index) => panel.config.channels[index].gain_db,
+                    _ => panel.config.pc.gain_db,
+                };
+                let wanted = if snap_on { -12.0 } else { -11.5 };
+                if (db - wanted).abs() > 0.05 {
+                    return Err(format!("{id:?}, rows {rows}, snap {snap_on}: {db} dB"));
+                }
+                // The same level either way, so only the dots can differ.
+                panel.config.mic_gain_db = -20.0;
+                panel.config.channels[0].gain_db = -20.0;
+                panel.config.pc.gain_db = -20.0;
+                let pixels = panel.render(fonts, &Snapshot::default(), &peaks);
+                let (w, _) = panel.pixel_size();
+                let mut part = Vec::new();
+                for row in rect.y as usize..(rect.y + rect.h) as usize {
+                    let start = (row * w as usize + rect.x as usize) * 4;
+                    part.extend_from_slice(&pixels[start..start + rect.w as usize * 4]);
+                }
+                pictures.push(part);
+            }
+            if pictures[0] == pictures[1] {
+                return Err(format!("{id:?}, rows {rows}: the dots stay with snap off"));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The version and the update button keep clear of the buttons on the right,
+/// in every language, and are there when they should be.
+fn header_fits(fonts: &draw::Fonts) -> Result<(), String> {
+    use crate::updater::UpdateState;
+    let peaks = HashMap::new();
+    for lang in i18n::LANGS {
+        let mut panel = Panel::demo(lang);
+        let mut snap = Snapshot::default();
+        snap.update.installable = true;
+        let to_update = Hit::Page(super::Page::Apps);
+        for (state, wanted) in [(UpdateState::UpToDate, None), (UpdateState::Available, Some(to_update)), (UpdateState::Installed, Some(Hit::RestartApp))] {
+            snap.update.state = state;
+            let _ = panel.render_surface(fonts, &snap, &peaks);
+            let Some(limit) = panel.hots.iter().find(|hot| hot.hit == Hit::Wide(true)).map(|hot| hot.rect.x) else {
+                return Err("no expand button".into());
+            };
+            let offer = panel.hots.iter().find(|hot| hot.rect.x < limit && hot.rect.y < super::layout::CONTENT_TOP - 20.0);
+            if offer.map(|hot| hot.hit.clone()) != wanted {
+                return Err(format!("{} header offers {:?} for {state:?}", lang.code(), offer.map(|hot| hot.hit.clone())));
+            }
+            if let Some(hot) = offer.filter(|hot| hot.rect.right() > limit - 12.0) {
+                return Err(format!("{} update button ends at {} of {limit}", lang.code(), hot.rect.right()));
+            }
+        }
+    }
     Ok(())
 }
 

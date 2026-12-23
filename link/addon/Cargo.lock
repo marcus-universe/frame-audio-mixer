@@ -230,7 +230,7 @@ dependencies = [
 
 [[package]]
 name = "frame-audio-link"
-version = "2.3.1"
+version = "2.3.2"
 dependencies = [
  "anyhow",
  "fontdue",

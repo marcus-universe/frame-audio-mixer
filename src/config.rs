@@ -168,8 +168,8 @@ pub struct Config {
     /// The theme's light version.
     #[serde(default)]
     pub light: bool,
-    /// Drag snaps to 20, 50, 80 and 100 %, and those three dots are drawn.
-    /// Off leaves only the 100 % line and the drag follows the pointer.
+    /// Dragging a volume fader, input or output, snaps to the marks, and their dots
+    /// are drawn. Off leaves only the 0 dB line and the drag follows the pointer.
     #[serde(default = "default_true")]
     pub snap: bool,
     /// Outputs stand up as columns. Off keeps one horizontal card per output.

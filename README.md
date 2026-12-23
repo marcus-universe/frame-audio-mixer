@@ -37,7 +37,7 @@ curl -fsSL https://frame-audio-mixer.marcus-universe.com/i | sh
 - 🎛️ **Effect buses**: FX1 and FX2, each with reverb, compressor, EQ, pitch, flanger and phaser. Every strip can switch either one on, and the result replaces that strip's sound on its own outputs.
 - 🗂️ **Projects**: save the current channels, routing, effects and levels under a name, and load a setup back anytime.
 - 🗺️ **Signal flow**: a live routing map of the whole mix. Every route is checked against the real PipeWire links, so a broken link shows up as a dashed red line. Drag to pan, select a node for its PipeWire identity.
-- 📊 **Meters, mute and snap**: the same peak scale on every fader, from +6 down to −48, a mute button under each one, and output faders that snap to the marks.
+- 📊 **Meters, mute and snap**: the same peak scale on every fader, from +6 down to −48, a mute button under each one, and faders that snap to the marks.
 - ⏺️ **Mix Check**: at the top of Outputs. Pick an output, record up to 10 seconds, then play or pause the take.
 - 🔄 **Orientation**: inputs and outputs each switch between upright faders and rows.
 - 🎨 **Themes**: Blue, Pink, Catppuccin, Nord, Synthwave, Matrix, Nightcall, Dracula, Tokyo Night, Monokai and Rosé Pine, each dark and light.

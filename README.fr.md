@@ -37,7 +37,7 @@ curl -fsSL https://frame-audio-mixer.marcus-universe.com/i | sh
 - 🎛️ **Bus d'effets** : FX1 et FX2, avec réverbération, compresseur, EQ, pitch, flanger et phaser. Chaque tranche peut activer l'un ou l'autre ; le résultat remplace le son de la tranche sur ses propres sorties.
 - 🗂️ **Projets** : enregistrez les canaux, le routage, les effets et les niveaux sous un nom, et rechargez une configuration à tout moment.
 - 🗺️ **Flux du signal** : une carte en direct du routage complet. Chaque route est vérifiée contre les liens PipeWire réels ; un lien rompu apparaît en pointillés rouges. Glisser pour déplacer, sélectionner un nœud pour son identité PipeWire.
-- 📊 **Niveaux, sourdine et accroche** : la même échelle sur chaque fader, de +6 à −48, un bouton de sourdine sous chacun, et des faders de sortie qui s'accrochent aux repères.
+- 📊 **Niveaux, sourdine et accroche** : la même échelle sur chaque fader, de +6 à −48, un bouton de sourdine sous chacun, et des faders qui s'accrochent aux repères.
 - ⏺️ **Contrôle du mix** : en haut des sorties. Choisir une sortie, en enregistrer jusqu'à 10 secondes, puis lire ou mettre en pause.
 - 🔄 **Orientation** : les entrées et les sorties passent chacune des faders verticaux aux rangées.
 - 🎨 **Thèmes** : Bleu, Rose, Catppuccin, Nord, Synthwave, Matrix, Nightcall, Dracula, Tokyo Night, Monokai et Rosé Pine, chacun en sombre et en clair.

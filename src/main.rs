@@ -47,6 +47,37 @@ fn quit() -> ! {
     std::process::exit(3);
 }
 
+/// Starts the version an update has put in this one's place, engine included, and
+/// has it come back into view. The caller has already let go of SteamVR.
+fn restart() -> ! {
+    use std::os::unix::process::CommandExt;
+    let _ = fs::write(reopen_path(), "");
+    // Before systemd is asked: its restart would end this `systemctl` along with the panel.
+    worker::stop_engine();
+    // The service manager, so changes to the unit file apply as well.
+    let by_service = started_by_service()
+        && std::process::Command::new("systemctl")
+            .args(["--user", "--no-block", "restart", "frame-audio-mixer.service"])
+            .status()
+            .is_ok_and(|status| status.success());
+    if by_service {
+        std::process::exit(3);
+    }
+    let err = match updater::program_path() {
+        // The lock file closes with this program, so the new one can take it.
+        Ok(path) => std::process::Command::new(path).args(std::env::args_os().skip(1)).exec(),
+        Err(err) => err,
+    };
+    eprintln!("frame-audio-mixer: restart failed: {err}");
+    std::process::exit(1);
+}
+
+/// Left by `restart` for the next start: open the dashboard on the mixer again.
+fn reopen_path() -> PathBuf {
+    let dir = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    dir.join("frame-audio-mixer-reopen")
+}
+
 /// Whether `current` is a session without a service manager while the user's own
 /// runtime folder `user` has one.
 fn is_nested_session(current: Option<&std::path::Path>, user: &std::path::Path) -> bool {
@@ -159,6 +190,9 @@ fn main() {
         Err(code) => std::process::exit(code),
     };
     install_signals();
+    if fs::remove_file(reopen_path()).is_ok() {
+        SHOW.store(true, Ordering::Relaxed);
+    }
     let mut config = config::load(&config::config_path());
     if let Some(lang) = explicit_language(&args) {
         config.language = lang;
@@ -179,7 +213,7 @@ fn main() {
     // Whether the dashboard icon SteamVR has now is the pink one. A change sends the icon again.
     let mut thumb_accent: Option<bool> = None;
     let mut last_draw = Instant::now() - Duration::from_secs(1);
-    loop {
+    'app: loop {
         if STOP.load(Ordering::Relaxed) {
             quit();
         }
@@ -227,6 +261,9 @@ fn main() {
             let action = ui.pointer(event.kind, event.x, event.y, event.button);
             if matches!(action, Action::Quit) {
                 quit();
+            }
+            if matches!(action, Action::RestartApp) {
+                break 'app;
             }
             if let Action::ShowKeyboard { description, existing } = &action {
                 session.show_keyboard(description, existing);
@@ -283,6 +320,8 @@ fn main() {
         let pause = if visible { Duration::from_millis(16) } else { Duration::from_millis(250) };
         std::thread::sleep(pause);
     }
+    drop(session);
+    restart();
 }
 
 /// Polls the engine's peaks at 30 Hz while the panel shows meters. The worker's
@@ -354,6 +393,8 @@ fn apply(worker: &worker::Worker, ui: &mut panel::Panel, action: Action) {
         }
         Action::Levels => worker.send(Job::Levels(ui.config.clone())),
         Action::Quit => quit(),
+        // The event loop handles it: SteamVR has to be let go first.
+        Action::RestartApp => {}
         Action::ShowKeyboard { description, existing } => {
             // The session is needed; the caller handles the keyboard when it sees this
             // only from the event loop, which has the session. Re-sent below.

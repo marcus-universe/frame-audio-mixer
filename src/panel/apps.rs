@@ -96,9 +96,18 @@ fn update_box(ui: &mut Ui, update: &UpdateView, area: Rect) {
     let check_w = (ui.text_width(BUTTON, t.check_now) + 48.0).max(140.0);
     let check = Rect::new(x + w - 20.0 - check_w, y + 32.0, check_w, BUTTON_H);
     ui.button_hot(check, t.check_now, ButtonKind::Plain, Hit::CheckUpdatesNow);
-    if update.installable && update.state == UpdateState::Available {
-        let caption = fmt_token(t.update_to_fmt, "version", &update.latest);
-        ui.button_hot(Rect::new(x + 20.0, y + 64.0, 220.0, 40.0), &caption, ButtonKind::Accent, Hit::InstallUpdate);
+    let action = if update.can_install() {
+        Some((fmt_token(t.update_to_fmt, "version", &update.latest), Hit::InstallUpdate))
+    } else if update.state == UpdateState::Installed {
+        Some((t.restart_app.to_string(), Hit::RestartApp))
+    } else {
+        None
+    };
+    if let Some((caption, hit)) = action {
+        // Under the message of a failed install, which can be tried again.
+        let top = if update.state == UpdateState::InstallFailed { y + 70.0 } else { y + 60.0 };
+        let button_w = (ui.text_width(BUTTON, &caption) + 48.0).max(220.0);
+        ui.button_hot(Rect::new(x + 20.0, top, button_w, 40.0), &caption, ButtonKind::Accent, hit);
     }
 }
 
@@ -106,10 +115,11 @@ fn update_box(ui: &mut Ui, update: &UpdateView, area: Rect) {
 fn update_line(t: &Text, update: &UpdateView) -> (String, bool) {
     match update.state {
         UpdateState::UpToDate => (fmt_token(t.up_to_date_fmt, "version", VERSION), false),
-        UpdateState::Available => (fmt_token(t.update_to_fmt, "version", &update.latest), false),
+        UpdateState::Available => (t.apps_available.to_string(), false),
         UpdateState::Installing => (format!("{} {}", t.installing, update.step), false),
-        UpdateState::Installed => (fmt_token(t.up_to_date_fmt, "version", &update.version), false),
-        UpdateState::CheckFailed | UpdateState::InstallFailed => (t.apps_available.to_string(), true),
+        UpdateState::Installed => (t.update_ready.to_string(), false),
+        UpdateState::CheckFailed => (t.check_failed.to_string(), true),
+        UpdateState::InstallFailed => (t.apps_available.to_string(), true),
         UpdateState::Unknown => (t.apps_current.to_string(), false),
     }
 }

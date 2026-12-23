@@ -5,7 +5,7 @@
 mod check;
 mod install;
 
-pub use check::{check, current_view, url_allowed, UpdateState, UpdateView, VERSION};
+pub use check::{check, current_view, program_path, url_allowed, UpdateState, UpdateView, VERSION};
 pub use install::{detach, run};
 
 pub fn self_test() -> Result<(), String> {

@@ -343,6 +343,7 @@ impl Panel {
             }
             Hit::CheckUpdatesNow => Action::CheckUpdates,
             Hit::InstallUpdate => Action::InstallUpdate,
+            Hit::RestartApp => Action::RestartApp,
             Hit::AppsList => self.open(Overlay::AppsList),
             Hit::AppInstall(key) => {
                 self.overlay = Overlay::Confirm(key);

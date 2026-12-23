@@ -268,7 +268,7 @@ dependencies = [
 
 [[package]]
 name = "frame-audio-mixer"
-version = "2.3.1"
+version = "2.3.2"
 dependencies = [
  "cairo-rs",
  "flate2",

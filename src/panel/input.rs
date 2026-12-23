@@ -224,9 +224,8 @@ impl Panel {
                 }
             }
             FaderId::Mic | FaderId::Channel(_) | FaderId::Bus(_) | FaderId::FxLevel(_) => {
-                // The snap button sits on Outputs and moves only those faders. Input strips always snap.
-                let magnetic = if matches!(id, FaderId::Bus(_)) { self.config.snap } else { true };
-                let db = snapped_db(config::t_to_db(t), span, magnetic);
+                // One switch for every volume fader; the magnet on Inputs and Outputs shows the same setting.
+                let db = snapped_db(config::t_to_db(t), span, self.config.snap);
                 if let Some(gain) = self.gain_mut(id) {
                     *gain = db;
                 }

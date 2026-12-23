@@ -244,6 +244,7 @@ pub(crate) enum Hit {
     CheckUpdates(bool),
     CheckUpdatesNow,
     InstallUpdate,
+    RestartApp,
     AppsList,
     /// An app key. Empty opens the installer for all of them.
     AppInstall(String),

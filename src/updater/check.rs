@@ -1,6 +1,6 @@
 //! Ask GitHub for the latest release and remember the answer.
 
-use super::install::read_state_file;
+use super::install::{read_state_file, StateFile};
 use serde::Deserialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -36,6 +36,14 @@ pub struct UpdateView {
     pub installable: bool,
     pub step: String,
     pub version: String,
+}
+
+impl UpdateView {
+    /// Whether the updater can fetch and install the latest release now. Also after
+    /// an install that failed, to try again.
+    pub fn can_install(&self) -> bool {
+        self.installable && matches!(self.state, UpdateState::Available | UpdateState::InstallFailed)
+    }
 }
 
 impl Default for UpdateView {
@@ -102,11 +110,41 @@ pub fn check(force: bool) -> UpdateView {
 /// The last answer on disk, plus an install that is running or just finished.
 /// This does not use the network.
 pub fn current_view() -> UpdateView {
-    apply_install(fresh_cache().unwrap_or_default())
+    // An update that was found stays on offer until the next check has an answer.
+    let view = fresh_cache().or_else(|| read_cache().map(|(view, _)| view).filter(|view| view.state == UpdateState::Available));
+    apply_install(view.unwrap_or_default())
 }
 
-fn apply_install(mut view: UpdateView) -> UpdateView {
-    let Some(state) = read_state_file() else { return view };
+/// Whether the program on disk is no longer the one that runs: `install.sh` puts
+/// a new file in its place, and Linux then calls the old one deleted.
+fn binary_replaced() -> bool {
+    fs::read_link("/proc/self/exe").is_ok_and(|exe| exe.to_string_lossy().ends_with(DELETED))
+}
+
+/// Where this program is installed, also after an update has replaced it.
+pub fn program_path() -> std::io::Result<PathBuf> {
+    let exe = fs::read_link("/proc/self/exe")?;
+    Ok(match exe.to_string_lossy().strip_suffix(DELETED) {
+        Some(path) => PathBuf::from(path),
+        None => exe,
+    })
+}
+
+const DELETED: &str = " (deleted)";
+
+fn apply_install(view: UpdateView) -> UpdateView {
+    with_install(view, read_state_file(), binary_replaced())
+}
+
+/// `replaced`: a new program is already in place, so all that is missing is a restart.
+fn with_install(mut view: UpdateView, state: Option<StateFile>, replaced: bool) -> UpdateView {
+    let running = state.as_ref().is_some_and(|state| state.state == "running");
+    if replaced && !running {
+        view.state = UpdateState::Installed;
+        view.message = String::new();
+        return view;
+    }
+    let Some(state) = state else { return view };
     let age = now().saturating_sub(state.updated_at);
     match state.state.as_str() {
         "running" => {
@@ -121,16 +159,14 @@ fn apply_install(mut view: UpdateView) -> UpdateView {
                 view.version = state.version;
             }
         }
+        // A newer program was installed by other means since then.
+        "failed" if view.state == UpdateState::UpToDate => {}
         "failed" => {
             view.state = UpdateState::InstallFailed;
             view.message = state.message;
             view.version = state.version;
         }
-        "done" if age < CHECK_TTL => {
-            view.state = UpdateState::Installed;
-            view.latest = state.version.clone();
-            view.version = state.version;
-        }
+        // "done" without a replaced program: this is the new version, already restarted.
         _ => {}
     }
     view
@@ -376,28 +412,74 @@ fn state_word(state: UpdateState) -> &'static str {
     }
 }
 
+/// The last answer while it is recent enough to stand in for a new check.
 fn fresh_cache() -> Option<UpdateView> {
+    let (view, age) = read_cache()?;
+    let limit = if view.state == UpdateState::CheckFailed { ERROR_TTL } else { CHECK_TTL };
+    (age <= limit).then_some(view)
+}
+
+/// The last answer on disk and its age in seconds.
+fn read_cache() -> Option<(UpdateView, u64)> {
     let text = fs::read_to_string(cache_dir().join("update-check.json")).ok()?;
     let file: CacheFile = serde_json::from_str(&text).ok()?;
     let age = now().saturating_sub(file.checked_at);
-    let limit = if file.error { ERROR_TTL } else { CHECK_TTL };
-    if age > limit {
-        return None;
-    }
     let state = match file.state.as_str() {
         "up-to-date" => UpdateState::UpToDate,
+        // The answer may be from before this version was installed.
+        "available" if !is_newer(&file.latest) => UpdateState::UpToDate,
         "available" => UpdateState::Available,
         "error" => UpdateState::CheckFailed,
         _ => UpdateState::Unknown,
     };
-    Some(UpdateView {
+    let view = UpdateView {
         state,
         latest: file.latest,
         message: file.message,
         installable: file.installable,
         step: String::new(),
         version: String::new(),
-    })
+    };
+    Some((view, age))
+}
+
+/// Whether `version` is newer than the one running.
+fn is_newer(version: &str) -> bool {
+    let current = version_core(VERSION).unwrap_or_else(|| VERSION.into());
+    version_core(version).is_some_and(|latest| vercmp(&latest, &current) == 1)
+}
+
+/// What the panel offers for each state an install can leave behind.
+fn install_states() -> Result<(), String> {
+    let found = UpdateView { state: UpdateState::Available, latest: "99.0.0".into(), installable: true, ..UpdateView::default() };
+    let file = |state: &str, pid: u32| {
+        Some(StateFile { state: state.into(), step: String::new(), version: "99.0.0".into(), error: String::new(), message: "why".into(), updated_at: now(), pid })
+    };
+    let me = std::process::id();
+    for (what, state, replaced, wanted, can_install) in [
+        ("found", None, false, UpdateState::Available, true),
+        ("installing", file("running", me), true, UpdateState::Installing, false),
+        ("installed", file("done", me), true, UpdateState::Installed, false),
+        ("installed by hand", None, true, UpdateState::Installed, false),
+        ("restarted", file("done", me), false, UpdateState::Available, true),
+        ("failed", file("failed", me), false, UpdateState::InstallFailed, true),
+    ] {
+        let view = with_install(found.clone(), state, replaced);
+        if view.state != wanted || view.can_install() != can_install {
+            return Err(format!("update state {what}: {view:?}"));
+        }
+    }
+    let current = UpdateView { state: UpdateState::UpToDate, ..UpdateView::default() };
+    if with_install(current, file("failed", me), false).state != UpdateState::UpToDate {
+        return Err("an old failure hides that the app is up to date".into());
+    }
+    if is_newer(VERSION) || !is_newer("99.0.0") || is_newer("0.0.1") {
+        return Err("newer version".into());
+    }
+    if program_path().is_ok_and(|path| path.to_string_lossy().ends_with(DELETED)) {
+        return Err("program path".into());
+    }
+    Ok(())
 }
 
 pub fn self_test() -> Result<(), String> {
@@ -420,6 +502,7 @@ pub fn self_test() -> Result<(), String> {
     if asset.version != "0.2.0" || asset.asset_name != "frame-audio-mixer-0.2.0.tar.gz" || asset.sums_url.is_empty() {
         return Err(format!("release {asset:?}"));
     }
+    install_states()?;
     // 64 hex chars: count them in the test string instead of spelling them out.
     let hex = "a".repeat(64);
     let sums = format!("{hex}  frame-audio-mixer-0.2.0.tar.gz\n{hex} *SHA256SUMS\n");
