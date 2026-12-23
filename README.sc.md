@@ -26,13 +26,13 @@ curl -fsSL https://frame-audio-mixer.marcus-universe.com/i | sh
 
 - 🛠️ 先打开开发者模式：Steam 设置，然后是系统，然后是 **启用开发者模式**。打开之前，列表里没有 Konsole。
 - 💻 从 PC 安装：[通过 SSH 安装](docs/install-ssh.sc.md)。
-- 🖥️ PC 音频设备（Steam Streaming Mic B1–B4 和 Out PC1–PC4，Windows 和 Linux）：[在 PC 上安装](docs/install-pc.sc.md)。
+- 🖥️ PC 音频设备（B1–B4 和 PC1–PC4，Windows 和 Linux）：[在 PC 上安装](docs/install-pc.sc.md)。
 
 ## ✨ 功能
 
 - 🧩 **软件通道**：最多可把 32 个应用添加为输入。选择一个正在运行的应用，或者创建一个命名的虚拟输出，Steam Frame 上的任何应用都能选择它。它的声音会作为独立通道进入混音器。
 - 🎤 **虚拟麦克风**：B1 到 B4，可以命名，加在 PC 串流麦克风之上。
-- 🔗 **PC 音频链接**：配合 SteamVR 插件 Frame Audio Link，B1 到 B4 在 PC 上也是四个麦克风，PC 的四个输出（PC1 到 PC4）可以作为通道添加。每一路都可以关闭，以节省带宽。
+- 🔗 **PC 音频链接**：配合 SteamVR 插件 Frame Audio Link，B1 到 B4 在 PC 上也是四个麦克风，PC 的四个输出（PC1 到 PC4）可以作为通道添加。每一路都可以关闭，以节省带宽。在 Windows 上，安装程序可以选择设备的数量和名称，混音器会显示相同的名称。
 - 🎧 **扬声器、蓝牙和 USB**：连接后可以在 Frame 扬声器、蓝牙耳机或 USB 音频上听混音。
 - 🎛️ **效果总线**：FX1 和 FX2，内有混响、压缩、均衡、变调、镶边和相位。每条通道都可以打开任意一条，效果的结果会在该通道自己的输出上取代原声。
 - 🗂️ **项目**：把当前的通道、路由、效果和电平按名称保存，随时载入。
@@ -40,7 +40,8 @@ curl -fsSL https://frame-audio-mixer.marcus-universe.com/i | sh
 - 📊 **电平、静音和吸附**：每个推子用同一刻度，从 +6 到 −48。每个推子下有静音。输出推子会吸到刻度上。
 - ⏺️ **混音检查**：在输出区顶部。选择一个输出，录制最多 10 秒，然后播放或暂停。
 - 🔄 **方向**：输入和输出各自在直立推子和横排之间切换。
-- 🌐 七种语言，以及蓝色或粉色主题。
+- 🎨 **主题**：蓝色、粉色、Catppuccin、Nord、Synthwave、Matrix、Nightcall、Dracula、Tokyo Night、Monokai 和 Rosé Pine，每个都有深色和浅色。
+- 🌐 七种语言。
 
 <table>
   <tr>

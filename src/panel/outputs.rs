@@ -4,7 +4,7 @@
 
 use super::{BusId, FaderId, Hit, HitBounds, Panel, Pick, Ui};
 use crate::config::{self, Bus};
-use crate::draw::{self, ButtonKind, Device, Fader, Font, Look, Rect, Rgb, BUTTON, DANGER, DANGER_TEXT, HEADING, INSET, MUTED, TEXT};
+use crate::draw::{self, ButtonKind, Device, Fader, Font, Look, Rect, Rgb, BUTTON, HEADING, theme};
 use crate::graph::Graph;
 use crate::i18n::Text;
 use crate::worker::{CheckPhase, Snapshot};
@@ -63,7 +63,7 @@ pub(crate) fn draw(panel: &mut Panel, ui: &mut Ui, snap: &Snapshot, peaks: &Hash
     let inner = w - 2.0 * PAD;
     let tools_x = x + w - PAD - super::mix::TOOLS_W;
     let title_max = (tools_x - 12.0 - left).max(24.0);
-    ui.label_fit(HEADING, TEXT, left, y + 40.0, title_max, t.outputs);
+    ui.label_fit(HEADING, theme().text, left, y + 40.0, title_max, t.outputs);
     super::mix::header_tools(panel, ui, tools_x, y + 8.0, true);
 
     let row_y = y + 60.0;
@@ -75,7 +75,7 @@ pub(crate) fn draw(panel: &mut Panel, ui: &mut Ui, snap: &Snapshot, peaks: &Hash
     }
 
     let divider = bottom + 14.0;
-    ui.cr.set_source_rgb(draw::DIVIDER.r, draw::DIVIDER.g, draw::DIVIDER.b);
+    ui.cr.set_source_rgb(draw::theme().divider.r, draw::theme().divider.g, draw::theme().divider.b);
     ui.cr.rectangle(left, divider, inner, 1.0);
     let _ = ui.cr.fill();
 
@@ -107,9 +107,9 @@ pub(crate) fn draw(panel: &mut Panel, ui: &mut Ui, snap: &Snapshot, peaks: &Hash
 fn echo_hint(ui: &Ui, x: f64, y: f64, w: f64) -> f64 {
     let lines = ui.wrap(SMALL, w - 24.0, 4, ui.t.echo_hint);
     let h = lines.len() as f64 * HINT_LINE + 20.0;
-    ui.fill(Rect::new(x, y, w, h), draw::R_CONTROL, draw::DANGER_FILL);
+    ui.fill(Rect::new(x, y, w, h), draw::R_CONTROL, draw::theme().danger_fill);
     for (i, line) in lines.iter().enumerate() {
-        ui.label_fit(SMALL, DANGER_TEXT, x + 12.0, y + 24.0 + i as f64 * HINT_LINE, w - 24.0, line);
+        ui.label_fit(SMALL, theme().danger_text, x + 12.0, y + 24.0 + i as f64 * HINT_LINE, w - 24.0, line);
     }
     y + h
 }
@@ -157,13 +157,13 @@ fn check_rows(panel: &mut Panel, ui: &mut Ui, snap: &Snapshot, x: f64, y: f64, w
     let caption_w = ui.text_width(BUTTON, caption);
     let kind = if recording { ButtonKind::DangerArmed } else { ButtonKind::Danger };
     ui.button(button, "", kind);
-    let ink = if recording { draw::on_accent() } else { DANGER_TEXT };
+    let ink = if recording { draw::on_accent() } else { theme().danger_text };
     let mark_x = x + (button_w - caption_w - 24.0) / 2.0;
     let mid = y + CHECK_H / 2.0;
     if recording {
         draw::stop_square(ui.cr, mark_x + 7.0, mid, 13.0, ink);
     } else {
-        draw::record_dot(ui.cr, mark_x + 7.0, mid, 7.0, DANGER);
+        draw::record_dot(ui.cr, mark_x + 7.0, mid, 7.0, theme().danger);
     }
     ui.label_mid(BUTTON, ink, mark_x + 24.0, mid, caption);
     ui.hot(if recording { Hit::StopCheck } else { Hit::Record }, button);
@@ -177,9 +177,9 @@ fn check_rows(panel: &mut Panel, ui: &mut Ui, snap: &Snapshot, x: f64, y: f64, w
     let mid = y + CHECK_H / 2.0;
     let playing = snap.check == CheckPhase::Playing;
     let can_play = !recording && (snap.has_take || playing);
-    let fill = if can_play { ui.control_fill(button, draw::CONTROL) } else { INSET };
+    let fill = if can_play { ui.control_fill(button, draw::theme().control) } else { theme().inset };
     ui.fill(button, CHECK_H / 2.0, fill);
-    let ink = if can_play { TEXT } else { draw::mix(MUTED, INSET, 0.5) };
+    let ink = if can_play { theme().text } else { draw::mix(theme().muted, theme().inset, 0.5) };
     let caption = if playing { t.pause } else { t.play };
     let caption_w = ui.text_width(BUTTON, caption);
     let mark_x = x + (button_w - caption_w - 24.0) / 2.0;
@@ -211,18 +211,18 @@ fn selector(panel: &Panel, ui: &mut Ui, rect: Rect, bus: BusId, label: &str, bus
         Pick::Play => panel.play_open,
     };
     let fill = if busy {
-        INSET
+        theme().inset
     } else if open {
-        draw::CONTROL_DOWN
+        draw::theme().control_down
     } else {
-        ui.control_fill(rect, draw::CONTROL)
+        ui.control_fill(rect, draw::theme().control)
     };
     ui.fill(rect, draw::R_CONTROL, fill);
     let mid = y + h / 2.0;
-    let ink = if busy { MUTED } else { TEXT };
+    let ink = if busy { theme().muted } else { theme().text };
     let text_x = choice_mark(ui, bus, x + 12.0, mid, ink);
     ui.label_fit(STATUS, ink, text_x, mid + 5.0, x + w - 30.0 - text_x, label);
-    draw::chevron(ui.cr, x + w - 24.0, mid - 2.0, 12.0, MUTED, false, open);
+    draw::chevron(ui.cr, x + w - 24.0, mid - 2.0, 12.0, theme().muted, false, open);
     if !busy {
         ui.hot(Hit::PickMenu(pick), rect);
     }
@@ -281,25 +281,25 @@ fn check_status(ui: &Ui, snap: &Snapshot, peaks: &HashMap<String, f32>, x: f64, 
     let t = ui.t;
     match snap.check {
         CheckPhase::Recording => {
-            ui.circle(x + 6.0, y - 5.0, 6.0, DANGER);
-            ui.label(STATUS, DANGER_TEXT, x + 18.0, y, t.recording);
+            ui.circle(x + 6.0, y - 5.0, 6.0, theme().danger);
+            ui.label(STATUS, theme().danger_text, x + 18.0, y, t.recording);
             let elapsed = snap.check_secs.min(10.0);
             let clock = format!("{elapsed:.1}s / 10s");
             let cw = ui.text_width(SMALL, &clock);
-            ui.label(SMALL, TEXT, x + w - cw, y, &clock);
+            ui.label(SMALL, theme().text, x + w - cw, y, &clock);
             let peak = peaks.get("check").copied().unwrap_or(0.0);
             draw::paint_led_bar(ui.cr, Rect::new(x, y + 12.0, w, 8.0), peak as f64);
             y + 20.0
         }
         CheckPhase::Playing | CheckPhase::Paused => {
             let caption = if snap.check == CheckPhase::Playing { t.play } else { t.pause };
-            ui.label(STATUS, TEXT, x, y, caption);
+            ui.label(STATUS, theme().text, x, y, caption);
             let total = snap.take_secs.max(0.1);
             let clock = format!("{:.1}s / {:.1}s", snap.check_secs.min(total), total);
             let cw = ui.text_width(SMALL, &clock);
-            ui.label(SMALL, TEXT, x + w - cw, y, &clock);
+            ui.label(SMALL, theme().text, x + w - cw, y, &clock);
             let done = (snap.check_secs / total).clamp(0.0, 1.0);
-            ui.fill(Rect::new(x, y + 12.0, w, 6.0), 3.0, INSET);
+            ui.fill(Rect::new(x, y + 12.0, w, 6.0), 3.0, theme().inset);
             if done > 0.0 {
                 ui.fill(Rect::new(x, y + 12.0, (w * done).max(6.0), 6.0), 3.0, draw::accent());
             }
@@ -307,9 +307,9 @@ fn check_status(ui: &Ui, snap: &Snapshot, peaks: &HashMap<String, f32>, x: f64, 
         }
         _ => {
             let (text, font, color) = if !snap.message.is_empty() {
-                (snap.message.as_str(), SMALL_BOLD, DANGER_TEXT)
+                (snap.message.as_str(), SMALL_BOLD, theme().danger_text)
             } else {
-                (t.mix_check_body, SMALL, MUTED)
+                (t.mix_check_body, SMALL, theme().muted)
             };
             let take = if snap.has_take && snap.message.is_empty() { format!("{:.1}s", snap.take_secs) } else { String::new() };
             let take_w = if take.is_empty() { 0.0 } else { ui.text_width(SMALL_BOLD, &take) + 12.0 };
@@ -318,7 +318,7 @@ fn check_status(ui: &Ui, snap: &Snapshot, peaks: &HashMap<String, f32>, x: f64, 
                 ui.label_fit(font, color, x, y + i as f64 * HINT_LINE, w - take_w, line);
             }
             if !take.is_empty() {
-                ui.label(SMALL_BOLD, TEXT, x + w - take_w + 12.0, y, &take);
+                ui.label(SMALL_BOLD, theme().text, x + w - take_w + 12.0, y, &take);
             }
             y + (lines.len().max(1) as f64 - 1.0) * HINT_LINE + 4.0
         }
@@ -357,10 +357,10 @@ fn output_columns(panel: &mut Panel, ui: &mut Ui, peaks: &HashMap<String, f32>, 
 
 /// The container of one output. The PC microphone is tinted and outlined with the accent.
 fn container(ui: &Ui, rect: Rect, pc: bool) {
-    let fill = if pc { draw::mix(draw::accent(), INSET, 0.12) } else { INSET };
+    let fill = if pc { draw::mix(draw::accent(), theme().inset, 0.12) } else { theme().inset };
     ui.fill(rect, draw::R_CONTROL, fill);
     if pc {
-        ui.stroke(rect.inset(0.5), draw::R_CONTROL, draw::mix(draw::accent(), INSET, 0.45), 1.0);
+        ui.stroke(rect.inset(0.5), draw::R_CONTROL, draw::mix(draw::accent(), theme().inset, 0.45), 1.0);
     }
 }
 
@@ -373,7 +373,7 @@ const LINK_MARK: f64 = 18.0;
 fn link_mark(panel: &Panel, ui: &Ui, index: usize, x: f64, y: f64) -> bool {
     match panel.pc_takes_bus(index) {
         Some(true) => draw::pc_icon(ui.cr, x, y, LINK_MARK, draw::accent()),
-        Some(false) => draw::pc_icon_off(ui.cr, x, y, LINK_MARK, MUTED),
+        Some(false) => draw::pc_icon_off(ui.cr, x, y, LINK_MARK, theme().muted),
         None => return false,
     }
     true
@@ -389,8 +389,8 @@ fn bus_levels(peaks: &HashMap<String, f32>, bus: BusId) -> [f32; 2] {
 /// The square "M" button of an output. Red while the output is muted.
 /// `cy` is the vertical center of the letter.
 fn mute_button(ui: &mut Ui, rect: Rect, cy: f64, bus: BusId, muted: bool) {
-    let fill = if muted { DANGER } else { ui.control_fill(rect, draw::CONTROL) };
-    let ink = if muted { draw::BG } else { draw::SOFT };
+    let fill = if muted { theme().danger } else { ui.control_fill(rect, draw::theme().control) };
+    let ink = if muted { draw::theme().bg } else { draw::theme().soft };
     ui.fill(rect, MUTE_RADIUS, fill);
     ui.label_centered(SMALL_BOLD, ink, rect.x, rect.w, cy, "M");
     ui.hot(Hit::BusMute(bus), rect);
@@ -401,12 +401,12 @@ fn output_column(panel: &mut Panel, ui: &mut Ui, peaks: &HashMap<String, f32>, i
     let pc = id == BusId::Pc;
     container(ui, column, pc);
     let cx = x + w / 2.0;
-    let _ = choice_mark(ui, id, cx - 10.0, y + 18.0, TEXT);
+    let _ = choice_mark(ui, id, cx - 10.0, y + 18.0, theme().text);
     let label = output_label(panel, ui.t, id);
     let name_font = Font::weight(!pc, 13.0);
     let room = w - 16.0;
     let tw = ui.text_width(name_font, &label).min(room);
-    ui.label_fit(name_font, TEXT, cx - tw / 2.0, y + 42.0, room, &label);
+    ui.label_fit(name_font, theme().text, cx - tw / 2.0, y + 42.0, room, &label);
     if let BusId::B(index) = id {
         ui.hot(Hit::BusRename(index), Rect::new(x + 8.0, y + 28.0, w - 16.0, 20.0));
         link_mark(panel, ui, index, x + w - LINK_MARK - 8.0, y + 8.0);
@@ -434,17 +434,17 @@ fn output_box(panel: &mut Panel, ui: &mut Ui, graph: &Graph, peaks: &HashMap<Str
     let pc = id == BusId::Pc;
     container(ui, Rect::new(x, y, w, BOX_H), pc);
     let name_mid = y + BOX_PAD + MUTE_S / 2.0;
-    let text_x = choice_mark(ui, id, x + BOX_PAD, name_mid, TEXT);
+    let text_x = choice_mark(ui, id, x + BOX_PAD, name_mid, theme().text);
     let label = output_label(panel, t, id);
     let mute = Rect::square(x + w - BOX_PAD - MUTE_S, y + BOX_PAD, MUTE_S);
     // A virtual microphone the PC link carries shows the PC glyph left of Mute.
     let mark_x = mute.x - 8.0 - LINK_MARK;
     let marked = matches!(id, BusId::B(index) if link_mark(panel, ui, index, mark_x, name_mid - LINK_MARK / 2.0));
     let name_w = if marked { mark_x } else { mute.x } - 8.0 - text_x;
-    ui.label_fit(Font::weight(!pc, 15.0), TEXT, text_x, name_mid + 5.0, name_w, &label);
+    ui.label_fit(Font::weight(!pc, 15.0), theme().text, text_x, name_mid + 5.0, name_w, &label);
     let detail = if pc { t.frame_mix.to_string() } else { output_detail(graph, id) };
     if !detail.is_empty() {
-        ui.label_fit(Font::regular(12.0), MUTED, text_x, name_mid + 21.0, name_w, &detail);
+        ui.label_fit(Font::regular(12.0), theme().muted, text_x, name_mid + 21.0, name_w, &detail);
     }
     if let BusId::B(index) = id {
         ui.hot(Hit::BusRename(index), Rect::new(text_x, y + BOX_PAD - 4.0, name_w, MUTE_S + 8.0));
@@ -513,9 +513,9 @@ fn menu(panel: &mut Panel, ui: &mut Ui, graph: &Graph, anchor: Rect, pick: Pick)
     let rows = list.len() as f64;
     let menu_h = (rows * MENU_ROW + 12.0).min(ph - top - 16.0);
     let surface = Rect::new(x, top, w, menu_h);
-    ui.fill(surface.inset(-2.0), draw::R_CONTROL + 2.0, draw::BG);
-    ui.fill(surface, draw::R_CONTROL, draw::CARD);
-    ui.stroke(surface.inset(0.5), draw::R_CONTROL, draw::DIVIDER, 1.0);
+    ui.fill(surface.inset(-2.0), draw::R_CONTROL + 2.0, draw::theme().bg);
+    ui.fill(surface, draw::R_CONTROL, draw::theme().card);
+    ui.stroke(surface.inset(0.5), draw::R_CONTROL, draw::theme().divider, 1.0);
     ui.hot(Hit::PickMenuSurface(pick), surface);
     let mut ry = top + 6.0;
     for bus in list {
@@ -528,8 +528,8 @@ fn menu(panel: &mut Panel, ui: &mut Ui, graph: &Graph, anchor: Rect, pick: Pick)
             Some(draw::accent_tint())
         } else {
             match ui.look(row) {
-                Look::Down => Some(draw::CONTROL_DOWN),
-                Look::Hover => Some(draw::CONTROL_HOVER),
+                Look::Down => Some(draw::theme().control_down),
+                Look::Hover => Some(draw::theme().control_hover),
                 Look::Rest => None,
             }
         };
@@ -537,9 +537,9 @@ fn menu(panel: &mut Panel, ui: &mut Ui, graph: &Graph, anchor: Rect, pick: Pick)
             ui.fill(row, 8.0, fill);
         }
         let mid = ry + MENU_ROW / 2.0;
-        let text_x = choice_mark(ui, bus, x + 16.0, mid, TEXT);
+        let text_x = choice_mark(ui, bus, x + 16.0, mid, theme().text);
         let label = output_label(panel, ui.t, bus);
-        ui.label_fit(Font::weight(on, 14.0), if on { draw::accent() } else { TEXT }, text_x, mid + 5.0, x + w - 16.0 - text_x, &label);
+        ui.label_fit(Font::weight(on, 14.0), if on { draw::accent() } else { theme().text }, text_x, mid + 5.0, x + w - 16.0 - text_x, &label);
         ui.hot(Hit::PickBus(pick, bus), row);
         ry += MENU_ROW;
     }

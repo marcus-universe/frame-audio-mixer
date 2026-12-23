@@ -12,7 +12,6 @@ use anyhow::Context;
 use frame_link_core::{mask_has, LinkState};
 use tiny_skia::{FillRule, LineCap, LineJoin, Paint, PathBuilder, Pixmap, Stroke, Transform};
 
-use crate::config::device_name;
 use crate::model::{Action, DeviceState, Kind, Snapshot, STREAMS};
 
 /// Panel size in pixels. Pointer positions use the same scale.
@@ -200,6 +199,8 @@ struct Text {
     outputs_note: &'static str,
     on: &'static str,
     off: &'static str,
+    /// The setup switched this device off.
+    not_installed: &'static str,
     device_missing: &'static str,
     device_failed: &'static str,
     switched_off: &'static str,
@@ -231,6 +232,7 @@ const EN: Text = Text {
     outputs_note: "PC1–PC4, as channels in the mixer",
     on: "On",
     off: "Off",
+    not_installed: "Switched off in the setup",
     device_missing: "Sound device is not installed",
     device_failed: "Sound device could not be opened",
     switched_off: "Off · uses no bandwidth",
@@ -262,6 +264,7 @@ const DE: Text = Text {
     outputs_note: "PC1–PC4, als Kanäle im Mixer",
     on: "An",
     off: "Aus",
+    not_installed: "Im Setup abgeschaltet",
     device_missing: "Audiogerät ist nicht installiert",
     device_failed: "Audiogerät ließ sich nicht öffnen",
     switched_off: "Aus · belegt keine Bandbreite",
@@ -293,6 +296,7 @@ const JA: Text = Text {
     outputs_note: "PC1–PC4 が、ミキサーのチャンネルになります",
     on: "オン",
     off: "オフ",
+    not_installed: "セットアップで無効になっています",
     device_missing: "サウンドデバイスが未インストールです",
     device_failed: "サウンドデバイスを開けませんでした",
     switched_off: "オフ · 帯域を使いません",
@@ -324,6 +328,7 @@ const SC: Text = Text {
     outputs_note: "PC1–PC4，作为混音器中的通道",
     on: "开",
     off: "关",
+    not_installed: "已在安装程序中停用",
     device_missing: "未安装声音设备",
     device_failed: "无法打开声音设备",
     switched_off: "已关闭 · 不占用带宽",
@@ -355,6 +360,7 @@ const FR: Text = Text {
     outputs_note: "PC1–PC4, comme canaux dans le mixeur",
     on: "Actif",
     off: "Coupé",
+    not_installed: "Désactivé dans l'installateur",
     device_missing: "Périphérique audio non installé",
     device_failed: "Impossible d'ouvrir le périphérique audio",
     switched_off: "Coupé · aucune bande passante utilisée",
@@ -386,12 +392,13 @@ const ES: Text = Text {
     outputs_note: "PC1–PC4, como canales en el mezclador",
     on: "Activo",
     off: "Apagado",
+    not_installed: "Desactivado en el instalador",
     device_missing: "El dispositivo de sonido no está instalado",
     device_failed: "No se pudo abrir el dispositivo de sonido",
     switched_off: "Apagado · no usa ancho de banda",
     waiting: "Esperando al visor",
     not_offered: "El visor no lo ofrece",
-    not_in_mixer: "Aún no está en el mezclador · no se envía nada",
+    not_in_mixer: "Aún no está en el mezclador · sin envío",
     receiving: "Recibiendo sonido",
     sending: "Enviando sonido",
     ready: "Listo · en silencio",
@@ -417,6 +424,7 @@ const IT: Text = Text {
     outputs_note: "PC1–PC4, come canali nel mixer",
     on: "Attivo",
     off: "Spento",
+    not_installed: "Disattivato nell'installazione",
     device_missing: "Il dispositivo audio non è installato",
     device_failed: "Impossibile aprire il dispositivo audio",
     switched_off: "Spento · non usa banda",
@@ -461,7 +469,7 @@ enum Touch {
 struct TileView {
     /// "B1" or "PC3".
     label: String,
-    /// The headset's name for a microphone, or the PC sound device's name.
+    /// What the user called the PC sound device, without the tag.
     name: String,
     note: &'static str,
     tone: Tone,
@@ -539,7 +547,8 @@ fn status_view(snap: &Snapshot, text: &Text) -> StatusView {
 }
 
 fn tile_view(snap: &Snapshot, text: &Text, kind: Kind, index: usize, touch: Touch) -> TileView {
-    let on = snap.switched_on(kind)[index];
+    let (name, installed) = snap.device(kind, index);
+    let on = installed && snap.switched_on(kind)[index];
     let connected = snap.link.connected();
     let device = snap.audio.of(kind)[index];
     let live = on && connected && device == DeviceState::Ready && snap.carrying(kind, index);
@@ -549,6 +558,7 @@ fn tile_view(snap: &Snapshot, text: &Text, kind: Kind, index: usize, touch: Touc
         Kind::Output => (mask_has(snap.link.remote_recv, index), text.not_in_mixer, text.sending),
     };
     let (note, tone) = match device {
+        _ if !installed => (text.not_installed, Tone::Muted),
         DeviceState::Missing => (text.device_missing, Tone::Warn),
         DeviceState::Failed => (text.device_failed, Tone::Warn),
         DeviceState::Ready if !on => (text.switched_off, Tone::Muted),
@@ -557,12 +567,7 @@ fn tile_view(snap: &Snapshot, text: &Text, kind: Kind, index: usize, touch: Touc
         DeviceState::Ready if live => (flowing, Tone::Good),
         DeviceState::Ready => (text.ready, Tone::Muted),
     };
-    let headset_name = snap.link.names.get(index).map(|name| name.trim()).filter(|name| !name.is_empty());
-    let name = match (kind, headset_name) {
-        (Kind::Mic, Some(name)) => name.to_string(),
-        _ => device_name(kind, index),
-    };
-    TileView { label: format!("{}{}", kind.prefix(), index + 1), name, note, tone, on, live, touch }
+    TileView { label: kind.tag(index), name: name.to_string(), note, tone, on, live, touch }
 }
 
 /// Where the pointer is and what it holds down.
@@ -760,6 +765,11 @@ impl Fonts {
 
     fn width(&mut self, style: Style, text: &str) -> f32 {
         text.chars().map(|ch| self.advance(style.face, ch, style.px)).sum()
+    }
+
+    /// `style`, or the same at `px` pixels when `text` is wider than `room`.
+    fn smaller_if_needed(&mut self, style: Style, px: f32, text: &str, room: f32) -> Style {
+        if self.width(style, text) <= room { style } else { Style { px, ..style } }
     }
 
     /// `text`, cut short with an ellipsis when it is wider than `room`.
@@ -1307,7 +1317,8 @@ fn draw_header(painter: &mut Painter<'_>, view: &View, text: &Text) {
     let color = status.tone.color();
     painter.circle(frame.x + 28.0, frame.y + 29.0, 12.0, color, 0.22);
     painter.circle(frame.x + 28.0, frame.y + 29.0, 6.5, color, 1.0);
-    painter.text_fit(bold(22.0, TEXT), frame.x + 50.0, frame.y + 37.0, frame.w - 70.0, &status.title);
+    let title = painter.fonts.smaller_if_needed(bold(22.0, TEXT), 18.5, &status.title, frame.w - 70.0);
+    painter.text_fit(title, frame.x + 50.0, frame.y + 37.0, frame.w - 70.0, &status.title);
     painter.text_wrapped(regular(16.0, MUTED), frame.x + 20.0, frame.y + 62.0, frame.w - 40.0, 20.0, &status.detail);
 }
 
@@ -1342,9 +1353,8 @@ fn draw_tile(painter: &mut Painter<'_>, rect: Rect, tile: &TileView, text: &Text
     pc_icon(painter.pixmap, x + w - TILE_PAD - icon, y + 20.0, icon, icon_color, crossed);
 
     let room = w - 2.0 * TILE_PAD;
-    // "Steam Streaming Out PC1" is a little too wide at full size, and the
-    // part an ellipsis would cut is the number that tells the devices apart.
-    let name = if painter.fonts.width(regular(21.0, ink), &tile.name) <= room { regular(21.0, ink) } else { regular(19.0, ink) };
+    // A long name of the user's own is set smaller before it is cut.
+    let name = painter.fonts.smaller_if_needed(regular(21.0, ink), 18.0, &tile.name, room);
     painter.text_fit(name, x + TILE_PAD, y + 100.0, room, &tile.name);
     painter.text_wrapped(regular(16.5, tile.tone.color()), x + TILE_PAD, y + 128.0, room, 21.0, tile.note);
 
@@ -1481,29 +1491,31 @@ fn samples() -> Vec<(&'static str, Snapshot)> {
         remote_recv: 0b0011,
         receiving: 0b0001,
         sending: 0b0010,
-        names: vec!["Discord".into(), "OBS commentary".into(), String::new(), "配信マイク".into()],
         ..LinkStatus::default()
     };
-    let refused = |reason: &str| Snapshot {
-        link: LinkStatus { state: LinkState::Refused, refused: reason.into(), ..LinkStatus::default() },
+    let named = |names: [&str; STREAMS]| names.map(str::to_string);
+    let base = Snapshot {
         audio: ready.clone(),
         mics_on: [true; STREAMS],
         outputs_on: [true; STREAMS],
+        mic_names: named(["Discord", "OBS commentary", "Steam Streaming Mic", "配信マイク"]),
+        output_names: named(["Game", "Music", "Browser", "Steam Streaming Out"]),
+        mics_installed: [true; STREAMS],
+        outputs_installed: [true; STREAMS],
+        ..Snapshot::default()
     };
+    let refused = |reason: &str| Snapshot { link: LinkStatus { state: LinkState::Refused, refused: reason.into(), ..LinkStatus::default() }, ..base.clone() };
     vec![
-        ("searching", Snapshot { link: LinkStatus::default(), audio: ready.clone(), mics_on: [true; STREAMS], outputs_on: [true; STREAMS] }),
-        (
-            "connected",
-            Snapshot {
-                link: connected.clone(),
-                audio: crate::model::AudioStatus { mics: [Ready; STREAMS], outputs: [Ready, Ready, Ready, Failed] },
-                mics_on: [true, true, false, true],
-                outputs_on: [true, true, true, true],
-            },
-        ),
+        ("searching", base.clone()),
+        ("connected", Snapshot { link: connected.clone(), mics_on: [true, true, false, true], outputs_installed: [true, true, true, false], ..base.clone() }),
         (
             "missing",
-            Snapshot { link: connected, audio: crate::model::AudioStatus { mics: [Missing; STREAMS], outputs: [Missing; STREAMS] }, mics_on: [true; STREAMS], outputs_on: [true, true, false, false] },
+            Snapshot {
+                link: connected,
+                audio: crate::model::AudioStatus { mics: [Missing; STREAMS], outputs: [Missing, Missing, Failed, Ready] },
+                outputs_on: [true, true, false, false],
+                ..base.clone()
+            },
         ),
         ("refused-busy", refused("busy")),
         ("refused-version", refused("version")),
@@ -1574,6 +1586,10 @@ mod tests {
             audio: AudioStatus { mics: [DeviceState::Ready; STREAMS], outputs: [DeviceState::Ready; STREAMS] },
             mics_on: [true; STREAMS],
             outputs_on: [true; STREAMS],
+            mic_names: std::array::from_fn(|_| "Discord".to_string()),
+            mics_installed: [true; STREAMS],
+            outputs_installed: [true; STREAMS],
+            ..Snapshot::default()
         }
     }
 
@@ -1729,6 +1745,7 @@ mod tests {
             let text = lang.text();
             let note = regular(16.5, MUTED);
             let notes = [
+                text.not_installed,
                 text.device_missing,
                 text.device_failed,
                 text.switched_off,
@@ -1744,7 +1761,7 @@ mod tests {
             let mut places: Vec<(Style, f32, usize, &str)> = Vec::new();
             places.extend(notes.map(|words| (note, tile, 2, words)));
             places.extend(details.map(|words| (regular(16.0, MUTED), STATUS_W - 40.0, 2, words)));
-            places.extend(titles.map(|words| (bold(22.0, TEXT), STATUS_W - 70.0, 1, words)));
+            places.extend(titles.map(|words| (fonts.smaller_if_needed(bold(22.0, TEXT), 18.5, words, STATUS_W - 70.0), STATUS_W - 70.0, 1, words)));
             places.extend([text.on, text.off].map(|words| (bold(23.0, TEXT), tile - 84.0 - 16.0, 1, words)));
             places.push((regular(18.0, MUTED), hint_room, 2, text.hint));
             for (title, words) in [(text.mics, text.mics_note), (text.outputs, text.outputs_note)] {
@@ -1913,18 +1930,18 @@ mod tests {
     }
 
     #[test]
-    fn microphone_should_carry_the_headsets_name() {
-        let mut snap = healthy();
-        snap.link.names = vec!["Discord".into()];
-
-        assert_eq!(tile_view(&snap, &EN, Kind::Mic, 0, Touch::None).name, "Discord");
+    fn microphone_should_carry_the_name_from_the_setup() {
+        assert_eq!(tile_view(&healthy(), &EN, Kind::Mic, 0, Touch::None).name, "Discord");
     }
 
     #[test]
-    fn unnamed_microphone_should_carry_the_device_name() {
-        let snap = healthy();
+    fn device_the_setup_switched_off_should_say_so() {
+        let mut snap = healthy();
+        snap.outputs_installed[2] = false;
+        snap.audio.outputs[2] = DeviceState::Missing;
+        let tile = tile_view(&snap, &EN, Kind::Output, 2, Touch::None);
 
-        assert_eq!(tile_view(&snap, &EN, Kind::Mic, 1, Touch::None).name, "Steam Streaming Mic B2");
+        assert_eq!((tile.note, tile.on), (EN.not_installed, false));
     }
 
     #[test]

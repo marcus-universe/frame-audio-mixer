@@ -5,9 +5,12 @@
 //! Streaming Microphone (a cable: what is played into it comes out as a
 //! microphone) and the Steam Streaming Speakers (an output that goes nowhere,
 //! which can be recorded). Both are root-enumerated, so Windows will start as
-//! many instances as it is given device nodes. This module creates four more
-//! of each and names them "Steam Streaming Mic B1"–"B4" and
-//! "Steam Streaming Out PC1"–"PC4". Nothing of Steam's is copied or changed:
+//! many instances as it is given device nodes. This module creates up to four
+//! more of each and gives them the names from the settings: "B1 Discord",
+//! "PC1 Game". The tag in front is how a node is recognized again, so the
+//! rest can change at any time. A device the user does not want is disabled,
+//! not removed: Windows no longer lists it, and once it is back, applications
+//! that had picked it find it under the same id. Nothing of Steam's is copied or changed:
 //! the drivers stay where Steam installed them, and Steam's own two devices
 //! are not touched.
 //!
@@ -16,20 +19,22 @@
 //! name as its device name too. Without that, Windows would show four more
 //! "Steam Streaming Microphone"s, numbered "2-" to "5-".
 //!
-//! Creating device nodes needs administrator rights, so `install` and
-//! `remove` restart themselves elevated and Windows asks for consent.
+//! Changing device nodes needs administrator rights, so `apply` and `remove`
+//! restart themselves elevated and Windows asks for consent.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, bail, Context};
+use frame_link_core::names;
+use serde::{Deserialize, Serialize};
 use windows::core::{w, GUID, PCWSTR};
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
     CM_Get_DevNode_Status, DiInstallDevice, SetupDiCallClassInstaller, SetupDiCreateDeviceInfoList, SetupDiCreateDeviceInfoW,
     SetupDiDestroyDeviceInfoList, SetupDiEnumDeviceInfo, SetupDiGetClassDevsW, SetupDiGetDeviceInstanceIdW,
-    SetupDiGetDeviceRegistryPropertyW, SetupDiSetDeviceRegistryPropertyW, CM_DEVNODE_STATUS_FLAGS, CM_PROB, CR_SUCCESS, DICD_GENERATE_ID,
+    SetupDiGetDeviceRegistryPropertyW, SetupDiSetClassInstallParamsW, SetupDiSetDeviceRegistryPropertyW, CM_DEVNODE_STATUS_FLAGS, CM_PROB, CR_SUCCESS, DICD_GENERATE_ID, DICS_DISABLE, DICS_ENABLE, DICS_FLAG_GLOBAL, DIF_PROPERTYCHANGE,
     DIF_REGISTERDEVICE, DIF_REMOVE, DIINSTALLDEVICE_FLAGS, GUID_DEVCLASS_MEDIA, HDEVINFO, SETUP_DI_GET_CLASS_DEVS_FLAGS, SETUP_DI_REGISTRY_PROPERTY,
-    SPDRP_DEVICEDESC, SPDRP_FRIENDLYNAME, SPDRP_HARDWAREID, SP_DEVINFO_DATA,
+    SPDRP_DEVICEDESC, SPDRP_FRIENDLYNAME, SPDRP_HARDWAREID, SP_CLASSINSTALL_HEADER, SP_DEVINFO_DATA, SP_PROPCHANGE_PARAMS,
 };
 use windows::Win32::Foundation::CloseHandle;
 use windows::Win32::Media::Audio::{
@@ -41,7 +46,7 @@ use windows::Win32::System::Registry::{RegCloseKey, RegOpenKeyExW, RegQueryValue
 use windows::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject, INFINITE};
 use windows::Win32::UI::Shell::{IsUserAnAdmin, ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
 
-use crate::config::device_name;
+use crate::config::Config;
 use crate::model::{Kind, STREAMS};
 
 /// Device nodes created here are `ROOT\FRAMEAUDIOLINK\0000` and up. That
@@ -54,6 +59,8 @@ const MIC_HARDWARE_ID: &str = "ROOT\\SteamStreamingMicrophone";
 const SPEAKERS_HARDWARE_ID: &str = "ROOT\\SteamStreamingSpeakers";
 const STEAM_MIC_INSTANCE: &str = "ROOT\\STEAMSTREAMINGMICROPHONE\\";
 const STEAM_SPEAKERS_INSTANCE: &str = "ROOT\\STEAMSTREAMINGSPEAKERS\\";
+/// Windows' problem code of a device that was disabled on purpose.
+const PROBLEM_DISABLED: u32 = 22;
 /// How long Windows gets to build the endpoints of a new device.
 const ENDPOINT_WAIT: Duration = Duration::from_secs(20);
 
@@ -118,13 +125,7 @@ struct Slot {
 
 impl Slot {
     fn all() -> impl Iterator<Item = Slot> {
-        [Kind::Mic, Kind::Output].into_iter().flat_map(|kind| (0..STREAMS).map(move |index| Slot { kind, index }))
-    }
-
-    /// "Steam Streaming Mic B1": the device node's name in Device Manager and the endpoint
-    /// name applications show.
-    fn name(self) -> String {
-        device_name(self.kind, self.index)
+        Kind::BOTH.into_iter().flat_map(|kind| (0..STREAMS).map(move |index| Slot { kind, index }))
     }
 
     fn hardware_id(self) -> &'static str {
@@ -141,6 +142,163 @@ impl Slot {
             Kind::Output => 1,
         }
     }
+}
+
+/// The devices the user wants: their names, and which of them exist.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Plan {
+    pub mic_names: [String; STREAMS],
+    pub output_names: [String; STREAMS],
+    pub mics_installed: [bool; STREAMS],
+    pub outputs_installed: [bool; STREAMS],
+}
+
+impl Default for Plan {
+    fn default() -> Self {
+        Self::of(&Config::default())
+    }
+}
+
+impl Plan {
+    #[must_use]
+    pub fn of(config: &Config) -> Self {
+        Self {
+            mic_names: config.mic_names.clone(),
+            output_names: config.output_names.clone(),
+            mics_installed: config.mics_installed,
+            outputs_installed: config.outputs_installed,
+        }
+    }
+
+    /// Reads a plan and checks every name in it.
+    ///
+    /// # Errors
+    /// When the file cannot be read or a name breaks the rules.
+    pub fn read(path: &Path) -> anyhow::Result<Self> {
+        let text = std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
+        let mut plan: Self = serde_json::from_str(&text).context("the device plan is not valid")?;
+        for (kind, chosen) in [(Kind::Mic, &mut plan.mic_names), (Kind::Output, &mut plan.output_names)] {
+            for (index, name) in chosen.iter_mut().enumerate() {
+                *name = names::clean(kind, index, name).with_context(|| format!("the name of {}", kind.tag(index)))?;
+            }
+        }
+        Ok(plan)
+    }
+
+    /// Puts the plan into the settings.
+    pub fn store(&self, config: &mut Config) {
+        config.mic_names.clone_from(&self.mic_names);
+        config.output_names.clone_from(&self.output_names);
+        config.mics_installed = self.mics_installed;
+        config.outputs_installed = self.outputs_installed;
+    }
+
+    /// "B1 Discord": the device node's name in Device Manager and the device
+    /// name applications show.
+    fn label(&self, slot: Slot) -> String {
+        names::label(slot.kind, slot.index, match slot.kind {
+            Kind::Mic => &self.mic_names[slot.index],
+            Kind::Output => &self.output_names[slot.index],
+        })
+    }
+
+    fn wants(&self, slot: Slot) -> bool {
+        match slot.kind {
+            Kind::Mic => self.mics_installed[slot.index],
+            Kind::Output => self.outputs_installed[slot.index],
+        }
+    }
+}
+
+/// One change to the device nodes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Step {
+    Create(Slot),
+    Rename { instance: String, slot: Slot },
+    Enable { instance: String, slot: Slot },
+    Disable { instance: String, slot: Slot },
+}
+
+/// Which of our nodes belongs to which slot. A node without a tag (Windows
+/// gave it the driver's name back) goes to the first slot of its kind that has
+/// no node of its own.
+fn assign(nodes: &[Node]) -> Vec<(Slot, &Node)> {
+    let ours = || nodes.iter().filter(|node| is_ours(&node.instance));
+    let of_kind = |node: &Node, kind: Kind| node.hardware_id.eq_ignore_ascii_case(Slot { kind, index: 0 }.hardware_id());
+    let mut assigned: Vec<(Slot, &Node)> = Vec::new();
+    for slot in Slot::all() {
+        if let Some(node) = ours().find(|node| of_kind(node, slot.kind) && names::stream_of(slot.kind, &node.name) == Some(slot.index)) {
+            assigned.push((slot, node));
+        }
+    }
+    for slot in Slot::all() {
+        if assigned.iter().any(|(taken, _)| *taken == slot) {
+            continue;
+        }
+        let untagged = ours().find(|node| of_kind(node, slot.kind) && names::stream_of(slot.kind, &node.name).is_none() && !assigned.iter().any(|(_, taken)| taken.instance == node.instance));
+        if let Some(node) = untagged {
+            assigned.push((slot, node));
+        }
+    }
+    assigned
+}
+
+/// What has to change for the nodes to match the plan.
+fn steps(plan: &Plan, nodes: &[Node]) -> Vec<Step> {
+    let assigned = assign(nodes);
+    let mut steps = Vec::new();
+    for slot in Slot::all() {
+        let Some((_, node)) = assigned.iter().find(|(taken, _)| *taken == slot) else {
+            if plan.wants(slot) {
+                steps.push(Step::Create(slot));
+            }
+            continue;
+        };
+        let instance = node.instance.clone();
+        if node.name != plan.label(slot) {
+            steps.push(Step::Rename { instance: instance.clone(), slot });
+        }
+        let disabled = node.problem == PROBLEM_DISABLED;
+        if plan.wants(slot) && disabled {
+            steps.push(Step::Enable { instance, slot });
+        } else if !plan.wants(slot) && !disabled {
+            steps.push(Step::Disable { instance, slot });
+        }
+    }
+    steps
+}
+
+/// The devices as they are on this PC, for the setup.
+#[derive(Debug, Serialize)]
+struct Found {
+    /// Whether Steam's two drivers are there. Without them no device can be created.
+    steam_microphone: bool,
+    steam_speakers: bool,
+    devices: Vec<FoundDevice>,
+}
+
+#[derive(Debug, Serialize)]
+struct FoundDevice {
+    kind: Kind,
+    index: usize,
+    /// The name behind the tag. Empty for the default one.
+    name: String,
+    installed: bool,
+}
+
+fn found(nodes: &[Node]) -> Found {
+    let has = |prefix: &str| nodes.iter().any(|node| node.instance.starts_with(prefix));
+    let devices = assign(nodes)
+        .into_iter()
+        .map(|(slot, node)| {
+            // An untagged or old name says nothing the user chose.
+            let old = names::is_old_label(slot.kind, slot.index, &node.name) || names::stream_of(slot.kind, &node.name).is_none();
+            let name = if old { String::new() } else { names::clean(slot.kind, slot.index, &node.name).unwrap_or_default() };
+            FoundDevice { kind: slot.kind, index: slot.index, name, installed: node.problem != PROBLEM_DISABLED }
+        })
+        .collect();
+    Found { steam_microphone: has(STEAM_MIC_INSTANCE), steam_speakers: has(STEAM_SPEAKERS_INSTANCE), devices }
 }
 
 /// A device node of the MEDIA class.
@@ -214,17 +372,28 @@ impl Report {
     }
 }
 
-/// Creates the devices that are missing and names their endpoints.
+/// Makes the PC's devices match `plan`: creates, names, enables and disables.
 ///
 /// # Errors
 /// When Steam's drivers are not installed, the user declines the elevation
-/// prompt, or Windows refuses to start a device.
-pub fn install() -> anyhow::Result<()> {
+/// prompt, or Windows refuses a change.
+pub fn apply(plan: &Plan) -> anyhow::Result<()> {
     if !elevated() {
-        return run_elevated("install");
+        // Nothing to change needs no permission.
+        let nodes = media_nodes(false)?;
+        if steps(plan, &nodes).is_empty() && misnamed(plan, &nodes, &endpoints()).is_empty() {
+            println!("The sound devices are already as wanted.");
+            return Ok(());
+        }
+        // The elevated process may run as another user, with other settings.
+        let file = std::env::temp_dir().join(format!("frame-audio-link-plan-{}.json", std::process::id()));
+        std::fs::write(&file, serde_json::to_vec(plan).context("encoding the device plan")?).with_context(|| format!("writing {}", file.display()))?;
+        let result = run_elevated("apply", Some(&file));
+        let _ = std::fs::remove_file(&file);
+        return result;
     }
     let mut report = Report::new();
-    let result = install_elevated(&mut report);
+    let result = apply_elevated(plan, &mut report);
     if let Err(err) = &result {
         report.say(format!("Failed: {err:#}"));
     }
@@ -237,7 +406,7 @@ pub fn install() -> anyhow::Result<()> {
 /// When the user declines the elevation prompt or Windows refuses a removal.
 pub fn remove() -> anyhow::Result<()> {
     if !elevated() {
-        return run_elevated("remove");
+        return run_elevated("remove", None);
     }
     let mut report = Report::new();
     let result = remove_elevated(&mut report);
@@ -251,8 +420,12 @@ pub fn remove() -> anyhow::Result<()> {
 ///
 /// # Errors
 /// When the device list cannot be read.
-pub fn print_status() -> anyhow::Result<()> {
+pub fn print_status(json: bool) -> anyhow::Result<()> {
     let nodes = media_nodes(false)?;
+    if json {
+        println!("{}", serde_json::to_string(&found(&nodes)).context("encoding the device list")?);
+        return Ok(());
+    }
     let endpoints = endpoints();
     let ours: Vec<&Node> = nodes.iter().filter(|node| is_ours(&node.instance)).collect();
     println!("Steam drivers: microphone {}, speakers {}", presence(&nodes, STEAM_MIC_INSTANCE), presence(&nodes, STEAM_SPEAKERS_INSTANCE));
@@ -261,7 +434,11 @@ pub fn print_status() -> anyhow::Result<()> {
         return Ok(());
     }
     for node in ours {
-        let state = if node.problem == 0 { "running".to_string() } else { format!("problem code {}", node.problem) };
+        let state = match node.problem {
+            0 => "running".to_string(),
+            PROBLEM_DISABLED => "switched off".to_string(),
+            code => format!("problem code {code}"),
+        };
         println!("{} [{}] {state}", node.name, node.instance);
         for endpoint in endpoints.iter().filter(|endpoint| endpoint.instance == node.instance) {
             println!("    {} endpoint: {} ({})", endpoint.flow.key().to_lowercase(), endpoint.name, endpoint.adapter);
@@ -282,11 +459,13 @@ fn is_ours(instance: &str) -> bool {
     instance.starts_with(INSTANCE_PREFIX)
 }
 
-fn install_elevated(report: &mut Report) -> anyhow::Result<()> {
+fn apply_elevated(plan: &Plan, report: &mut Report) -> anyhow::Result<()> {
     let _com = Com::enter();
     let nodes = media_nodes(false)?;
-    for (prefix, what) in [(STEAM_MIC_INSTANCE, "Steam Streaming Microphone"), (STEAM_SPEAKERS_INSTANCE, "Steam Streaming Speakers")] {
-        if !nodes.iter().any(|node| node.instance.starts_with(prefix)) {
+    let steps = steps(plan, &nodes);
+    for (kind, prefix, what) in [(Kind::Mic, STEAM_MIC_INSTANCE, "Steam Streaming Microphone"), (Kind::Output, STEAM_SPEAKERS_INSTANCE, "Steam Streaming Speakers")] {
+        let needed = steps.iter().any(|step| matches!(step, Step::Create(slot) if slot.kind == kind));
+        if needed && !nodes.iter().any(|node| node.instance.starts_with(prefix)) {
             bail!(
                 "the {what} driver is not installed. Steam installs it the first time Remote Play or wireless VR streaming is used on this PC; \
                  start a streaming session once and run this again"
@@ -296,35 +475,36 @@ fn install_elevated(report: &mut Report) -> anyhow::Result<()> {
     // Windows may make a device that just appeared the default one. Whatever
     // is default now is put back at the end.
     let defaults = default_endpoints();
-    let mut created = 0;
-    let mut ours: Vec<Node> = nodes.into_iter().filter(|node| is_ours(&node.instance)).collect();
-    // A node an older version created carries the driver's name. It is taken
-    // over by the first free slot of its kind instead of making another one.
-    for slot in Slot::all() {
-        if ours.iter().any(|node| node.name == slot.name()) {
-            continue;
-        }
-        let taken: Vec<String> = Slot::all().map(Slot::name).collect();
-        let unnamed = ours.iter_mut().find(|node| node.hardware_id.eq_ignore_ascii_case(slot.hardware_id()) && !taken.contains(&node.name));
-        if let Some(node) = unnamed {
-            rename_node(&node.instance, &slot.name()).with_context(|| format!("naming {}", node.instance))?;
-            node.name = slot.name();
+    let count = steps.len();
+    for step in steps {
+        match step {
+            Step::Create(slot) => {
+                let name = plan.label(slot);
+                let instance = create_node(slot, &name).with_context(|| format!("creating {name}"))?;
+                report.say(format!("{name}: created ({instance})"));
+            }
+            Step::Rename { instance, slot } => {
+                let name = plan.label(slot);
+                rename_node(&instance, &name).with_context(|| format!("naming {name}"))?;
+                report.say(format!("{name}: named ({instance})"));
+            }
+            Step::Enable { instance, slot } => {
+                let name = plan.label(slot);
+                switch_node(&instance, true).with_context(|| format!("switching on {name}"))?;
+                // Starting the driver may give the node the driver's name back.
+                rename_node(&instance, &name).with_context(|| format!("naming {name}"))?;
+                report.say(format!("{name}: switched on"));
+            }
+            Step::Disable { instance, slot } => {
+                let name = plan.label(slot);
+                switch_node(&instance, false).with_context(|| format!("switching off {name}"))?;
+                report.say(format!("{name}: switched off"));
+            }
         }
     }
-    for slot in Slot::all() {
-        let name = slot.name();
-        if let Some(node) = ours.iter().find(|node| node.name == name) {
-            report.say(format!("{name}: already there ({})", node.instance));
-            continue;
-        }
-        let instance = create_node(slot).with_context(|| format!("creating {name}"))?;
-        report.say(format!("{name}: created ({instance})"));
-        ours.push(Node { instance, name, hardware_id: slot.hardware_id().into(), problem: 0 });
-        created += 1;
-    }
-    let named = name_endpoints(report)?;
+    let named = name_endpoints(plan, report)?;
     restore_defaults(&defaults, report);
-    report.say(format!("Done: {created} devices created, {named} endpoints named."));
+    report.say(format!("Done: {count} changes to devices, {named} endpoints named."));
     Ok(())
 }
 
@@ -367,8 +547,8 @@ fn reg_sz(text: &str) -> Vec<u8> {
 
 /// Creates one device node and starts Steam's driver on it. Returns its
 /// instance id. A node Windows cannot start is removed again.
-fn create_node(slot: Slot) -> anyhow::Result<String> {
-    let (enumerator, name) = (wide(ENUMERATOR), wide(&slot.name()));
+fn create_node(slot: Slot, label: &str) -> anyhow::Result<String> {
+    let (enumerator, name) = (wide(ENUMERATOR), wide(label));
     let mut info = empty_info();
     // SAFETY: plain SetupAPI calls. Every pointer refers to a local that
     // outlives the call, and `info` is filled in by `SetupDiCreateDeviceInfoW`
@@ -378,7 +558,7 @@ fn create_node(slot: Slot) -> anyhow::Result<String> {
         SetupDiCreateDeviceInfoW(set.0, PCWSTR(enumerator.as_ptr()), &GUID_DEVCLASS_MEDIA, PCWSTR(name.as_ptr()), None, DICD_GENERATE_ID, Some(&mut info))
             .context("creating the device node")?;
         SetupDiSetDeviceRegistryPropertyW(set.0, &mut info, SPDRP_HARDWAREID, Some(&multi_sz(slot.hardware_id()))).context("setting the hardware id")?;
-        SetupDiSetDeviceRegistryPropertyW(set.0, &mut info, SPDRP_FRIENDLYNAME, Some(&reg_sz(&slot.name()))).context("naming the device node")?;
+        SetupDiSetDeviceRegistryPropertyW(set.0, &mut info, SPDRP_FRIENDLYNAME, Some(&reg_sz(label))).context("naming the device node")?;
         SetupDiCallClassInstaller(DIF_REGISTERDEVICE, set.0, Some(&info)).context("registering the device node")?;
         let instance = instance_id(set.0, &info).unwrap_or_default();
         // Installs the best driver in the driver store for this node only.
@@ -386,7 +566,7 @@ fn create_node(slot: Slot) -> anyhow::Result<String> {
         let installed = DiInstallDevice(None, set.0, &info, None, DIINSTALLDEVICE_FLAGS(0), None);
         let problem = node_problem(&info);
         // The driver install named the node after the driver; it gets its own name back.
-        let _ = SetupDiSetDeviceRegistryPropertyW(set.0, &mut info, SPDRP_FRIENDLYNAME, Some(&reg_sz(&slot.name())));
+        let _ = SetupDiSetDeviceRegistryPropertyW(set.0, &mut info, SPDRP_FRIENDLYNAME, Some(&reg_sz(label)));
         if installed.is_err() || problem != 0 {
             let _ = SetupDiCallClassInstaller(DIF_REMOVE, set.0, Some(&info));
             return match installed {
@@ -423,8 +603,8 @@ fn remove_nodes(report: &mut Report) -> anyhow::Result<usize> {
     Ok(removed)
 }
 
-/// Sets the name of the node with this instance id.
-fn rename_node(instance: &str, name: &str) -> anyhow::Result<()> {
+/// Runs `change` on the node with this instance id.
+fn with_node<T>(instance: &str, change: impl FnOnce(HDEVINFO, &mut SP_DEVINFO_DATA) -> anyhow::Result<T>) -> anyhow::Result<T> {
     // SAFETY: plain SetupAPI calls on a set that lives until the end of the block.
     unsafe {
         let set = DeviceSet(SetupDiGetClassDevsW(Some(&GUID_DEVCLASS_MEDIA), PCWSTR::null(), None, SETUP_DI_GET_CLASS_DEVS_FLAGS(0)).context("listing sound devices")?);
@@ -434,11 +614,42 @@ fn rename_node(instance: &str, name: &str) -> anyhow::Result<()> {
                 break;
             }
             if instance_id(set.0, &info).as_deref() == Some(instance) {
-                return SetupDiSetDeviceRegistryPropertyW(set.0, &mut info, SPDRP_FRIENDLYNAME, Some(&reg_sz(name))).context("setting the name");
+                return change(set.0, &mut info);
             }
         }
     }
     bail!("the device is gone")
+}
+
+fn rename_node(instance: &str, name: &str) -> anyhow::Result<()> {
+    with_node(instance, |set, info| {
+        // SAFETY: `with_node` passes a live set and a member of it.
+        unsafe { SetupDiSetDeviceRegistryPropertyW(set, info, SPDRP_FRIENDLYNAME, Some(&reg_sz(name))) }.context("setting the name")
+    })
+}
+
+/// Enables or disables a node, as Device Manager does.
+fn switch_node(instance: &str, on: bool) -> anyhow::Result<()> {
+    with_node(instance, |set, info| {
+        let params = SP_PROPCHANGE_PARAMS {
+            ClassInstallHeader: SP_CLASSINSTALL_HEADER { cbSize: size_of::<SP_CLASSINSTALL_HEADER>() as u32, InstallFunction: DIF_PROPERTYCHANGE },
+            StateChange: if on { DICS_ENABLE } else { DICS_DISABLE },
+            Scope: DICS_FLAG_GLOBAL,
+            HwProfile: 0,
+        };
+        // SAFETY: a live set and a member of it; `params` outlives the calls and
+        // starts with the header the size belongs to.
+        unsafe {
+            SetupDiSetClassInstallParamsW(set, Some(info), Some(&params.ClassInstallHeader), size_of::<SP_PROPCHANGE_PARAMS>() as u32).context("preparing the change")?;
+            SetupDiCallClassInstaller(DIF_PROPERTYCHANGE, set, Some(info)).context("changing the device")?;
+        }
+        let problem = node_problem(info);
+        match (on, problem) {
+            (true, 0) | (false, PROBLEM_DISABLED) => Ok(()),
+            (true, code) => Err(anyhow!("the device did not start (problem code {code}); restart Windows and try again")),
+            (false, _) => Err(anyhow!("Windows keeps the device until the next restart")),
+        }
+    })
 }
 
 /// Every device node of the MEDIA class. `present_only` leaves out nodes whose
@@ -532,27 +743,29 @@ fn endpoints() -> Vec<Endpoint> {
     found
 }
 
-/// Waits for Windows to build the endpoints of every node of ours, then gives
-/// each its name. Returns how many names were written.
-fn name_endpoints(report: &mut Report) -> anyhow::Result<usize> {
+/// The endpoints whose device name is not the one the plan gives their slot.
+fn misnamed<'a>(plan: &Plan, nodes: &[Node], endpoints: &'a [Endpoint]) -> Vec<(Slot, &'a Endpoint)> {
+    let assigned = assign(nodes);
+    let of_slot = assigned.iter().flat_map(|(slot, node)| endpoints.iter().filter(|endpoint| endpoint.instance == node.instance).map(|endpoint| (*slot, endpoint)));
+    of_slot.filter(|(slot, endpoint)| endpoint.adapter != plan.label(*slot)).collect()
+}
+
+/// Waits for Windows to build the endpoints of every device that is switched
+/// on, then gives each its name. Returns how many names were written.
+fn name_endpoints(plan: &Plan, report: &mut Report) -> anyhow::Result<usize> {
     let deadline = Instant::now() + ENDPOINT_WAIT;
     loop {
-        let nodes: Vec<Node> = media_nodes(true)?.into_iter().filter(|node| is_ours(&node.instance)).collect();
+        let nodes = media_nodes(true)?;
         let endpoints = endpoints();
-        let complete = Slot::all().all(|slot| {
-            let Some(node) = nodes.iter().find(|node| node.name == slot.name()) else { return false };
+        let assigned = assign(&nodes);
+        let complete = Slot::all().filter(|slot| plan.wants(*slot)).all(|slot| {
+            let Some((_, node)) = assigned.iter().find(|(taken, _)| *taken == slot) else { return false };
             endpoints.iter().filter(|endpoint| endpoint.instance == node.instance).count() >= slot.endpoint_count()
         });
         if complete || Instant::now() >= deadline {
-            let mut named = 0;
-            for slot in Slot::all() {
-                let Some(node) = nodes.iter().find(|node| node.name == slot.name()) else { continue };
-                for endpoint in endpoints.iter().filter(|endpoint| endpoint.instance == node.instance) {
-                    named += usize::from(name_endpoint(slot, endpoint, report));
-                }
-            }
+            let named = misnamed(plan, &nodes, &endpoints).into_iter().filter(|(slot, endpoint)| name_endpoint(&plan.label(*slot), endpoint, report)).count();
             if !complete {
-                report.say("Windows has not built every endpoint yet. Run `frame-audio-link devices install` again in a moment to name the rest.");
+                report.say("Windows has not built every endpoint yet. Run this again in a moment to name the rest.");
             }
             return Ok(named);
         }
@@ -561,20 +774,16 @@ fn name_endpoints(report: &mut Report) -> anyhow::Result<usize> {
 }
 
 /// Gives one endpoint the device's name, the part Windows shows in brackets.
-/// True when something changed.
-fn name_endpoint(slot: Slot, endpoint: &Endpoint, report: &mut Report) -> bool {
-    let wanted = slot.name();
-    if endpoint.adapter == wanted {
-        return false;
-    }
+fn name_endpoint(wanted: &str, endpoint: &Endpoint, report: &mut Report) -> bool {
     let key = format!("{ENDPOINTS_KEY}\\{}\\{}\\Properties", endpoint.flow.key(), endpoint.guid);
-    match write_value(&key, VALUE_ADAPTER_NAME, &wanted) {
+    let flow = endpoint.flow.key().to_lowercase();
+    match write_value(&key, VALUE_ADAPTER_NAME, wanted) {
         Ok(()) => {
-            report.say(format!("{wanted}: {} endpoint `{} ({wanted})`", endpoint.flow.key().to_lowercase(), endpoint.name));
+            report.say(format!("{wanted}: {flow} endpoint `{} ({wanted})`", endpoint.name));
             true
         }
         Err(err) => {
-            report.say(format!("{}: the {} endpoint could not be named: {err:#}", slot.name(), endpoint.flow.key().to_lowercase()));
+            report.say(format!("{wanted}: the {flow} endpoint could not be named: {err:#}"));
             false
         }
     }
@@ -694,12 +903,13 @@ fn elevated() -> bool {
 }
 
 /// Runs `devices <action>` again with administrator rights and relays what it reported.
-fn run_elevated(action: &str) -> anyhow::Result<()> {
+fn run_elevated(action: &str, plan: Option<&Path>) -> anyhow::Result<()> {
     let exe = std::env::current_exe().context("finding this program")?;
     let report = std::env::temp_dir().join(format!("frame-audio-link-devices-{}.txt", std::process::id()));
     let _ = std::fs::remove_file(&report);
     println!("Windows will ask for permission to change sound devices.");
-    let code = elevate(&exe, &format!("devices {action} --report \"{}\"", report.display()))?;
+    let plan = plan.map(|path| format!(" --plan \"{}\"", path.display())).unwrap_or_default();
+    let code = elevate(&exe, &format!("devices {action}{plan} --report \"{}\"", report.display()))?;
     if let Ok(text) = std::fs::read_to_string(&report) {
         println!("{text}");
     }
@@ -767,23 +977,104 @@ const _: DEVICE_STATE = DEVICE_STATE(DEVICE_STATEMASK_ALL);
 mod tests {
     use super::*;
 
-    #[test]
-    fn eight_slots_should_cover_both_kinds() {
-        let names: Vec<String> = Slot::all().map(Slot::name).collect();
+    fn node(number: usize, kind: Kind, name: &str, problem: u32) -> Node {
+        Node { instance: format!("{INSTANCE_PREFIX}{number:04}"), name: name.into(), hardware_id: Slot { kind, index: 0 }.hardware_id().into(), problem }
+    }
 
-        assert_eq!(
-            names,
-            [
-                "Steam Streaming Mic B1",
-                "Steam Streaming Mic B2",
-                "Steam Streaming Mic B3",
-                "Steam Streaming Mic B4",
-                "Steam Streaming Out PC1",
-                "Steam Streaming Out PC2",
-                "Steam Streaming Out PC3",
-                "Steam Streaming Out PC4"
-            ]
-        );
+    /// The eight devices as version 0.1.0 left them.
+    fn old_devices() -> Vec<Node> {
+        Slot::all().enumerate().map(|(number, slot)| node(number, slot.kind, &format!("{} {}", slot.kind.default_name(), slot.kind.tag(slot.index)), 0)).collect()
+    }
+
+    fn named(plan: &Plan) -> Vec<Node> {
+        Slot::all().enumerate().map(|(number, slot)| node(number, slot.kind, &plan.label(slot), 0)).collect()
+    }
+
+    const B1: Slot = Slot { kind: Kind::Mic, index: 0 };
+    const PC3: Slot = Slot { kind: Kind::Output, index: 2 };
+
+    #[test]
+    fn empty_pc_should_get_only_the_wanted_devices() {
+        let plan = Plan { mics_installed: [true, false, false, false], outputs_installed: [false, false, true, false], ..Plan::default() };
+
+        assert_eq!(steps(&plan, &[]), [Step::Create(B1), Step::Create(PC3)]);
+    }
+
+    #[test]
+    fn devices_of_the_last_version_should_be_renamed_not_created_again() {
+        let steps = steps(&Plan::default(), &old_devices());
+
+        assert_eq!((steps.len(), steps.iter().all(|step| matches!(step, Step::Rename { .. }))), (8, true));
+    }
+
+    #[test]
+    fn matching_devices_should_need_no_steps() {
+        let plan = Plan { mic_names: ["Discord", "OBS", "", ""].map(str::to_string), ..Plan::default() };
+
+        assert_eq!(steps(&plan, &named(&plan)), []);
+    }
+
+    #[test]
+    fn new_name_should_rename_only_its_device() {
+        let nodes = named(&Plan::default());
+        let mut plan = Plan::default();
+        plan.output_names[2] = "Game".into();
+
+        assert_eq!(steps(&plan, &nodes), [Step::Rename { instance: nodes[6].instance.clone(), slot: PC3 }]);
+    }
+
+    #[test]
+    fn unwanted_device_should_be_switched_off_once() {
+        let mut nodes = named(&Plan::default());
+        let mut plan = Plan::default();
+        plan.mics_installed[0] = false;
+        let first = steps(&plan, &nodes);
+        nodes[0].problem = PROBLEM_DISABLED;
+
+        assert_eq!((first, steps(&plan, &nodes)), (vec![Step::Disable { instance: nodes[0].instance.clone(), slot: B1 }], vec![]));
+    }
+
+    #[test]
+    fn device_that_is_wanted_again_should_be_switched_on() {
+        let mut nodes = named(&Plan::default());
+        nodes[0].problem = PROBLEM_DISABLED;
+
+        assert_eq!(steps(&Plan::default(), &nodes), [Step::Enable { instance: nodes[0].instance.clone(), slot: B1 }]);
+    }
+
+    #[test]
+    fn untagged_node_should_go_to_the_free_slot() {
+        let mut nodes = named(&Plan::default());
+        nodes[2].name = "Steam Streaming Microphone".into();
+        let slot = assign(&nodes).into_iter().find(|(_, node)| node.instance == nodes[2].instance).map(|(slot, _)| slot);
+
+        assert_eq!(slot, Some(Slot { kind: Kind::Mic, index: 2 }));
+    }
+
+    #[test]
+    fn foreign_node_with_a_tag_should_be_left_alone() {
+        let mut foreign = node(0, Kind::Mic, "B1 Something", 0);
+        foreign.instance = "ROOT\\MEDIA\\0000".into();
+
+        assert!(assign(&[foreign]).is_empty());
+    }
+
+    #[test]
+    fn setup_should_see_names_and_switches() {
+        let nodes = [node(0, Kind::Mic, "B1 Discord", 0), node(1, Kind::Mic, "Steam Streaming Mic B2", PROBLEM_DISABLED)];
+        let seen: Vec<(usize, String, bool)> = found(&nodes).devices.into_iter().map(|device| (device.index, device.name, device.installed)).collect();
+
+        assert_eq!(seen, [(0, "Discord".to_string(), true), (1, String::new(), false)]);
+    }
+
+    #[test]
+    fn endpoint_with_an_old_name_should_be_found() {
+        let nodes = named(&Plan::default());
+        let endpoint = |node: &Node, adapter: &str| Endpoint { flow: Flow::Capture, guid: String::new(), instance: node.instance.clone(), name: "Mikrofon".into(), adapter: adapter.into() };
+        let endpoints = [endpoint(&nodes[0], "B1 Steam Streaming Mic"), endpoint(&nodes[6], "Steam Streaming Out PC3")];
+        let slots: Vec<Slot> = misnamed(&Plan::default(), &nodes, &endpoints).into_iter().map(|(slot, _)| slot).collect();
+
+        assert_eq!(slots, [PC3]);
     }
 
     #[test]

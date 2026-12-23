@@ -6,7 +6,7 @@ use super::layout::{HEADER_H, MARGIN};
 use super::ui::Ui;
 use super::{apps, dialogs, eq, flow, footer, fx, menu, mix, outputs, rail, vst};
 use super::{Drawer, Overlay, Page, Panel};
-use crate::draw::{self, ButtonKind, Fonts, Rect, BG, BUTTON, TEXT, TITLE};
+use crate::draw::{self, ButtonKind, Font, Fonts, Rect, BUTTON, TITLE, theme};
 use crate::i18n;
 use crate::worker::{CheckPhase, Snapshot};
 use cairo::Context;
@@ -37,7 +37,7 @@ impl Panel {
         let mut surface = cairo::ImageSurface::create(cairo::Format::ARgb32, 256, 256).expect("thumb");
         {
             let cr = Context::new(&surface).expect("context");
-            let bytes = crate::brand::icon_png(self.config.accent == "pink", 256);
+            let bytes = crate::brand::icon_png(draw::theme_info(&self.config.accent).pink_logo, 256);
             draw::paint_png_bytes(&cr, bytes, Rect::square(0.0, 0.0, 256.0));
         }
         draw::surface_to_rgba(&mut surface)
@@ -45,7 +45,8 @@ impl Panel {
 
     fn draw(&mut self, cr: &Context, fonts: &Fonts, snap: &Snapshot, peaks: &HashMap<String, f32>) {
         self.take_snapshot(snap);
-        draw::set_accent(&self.config.accent);
+        self.shoot_themes(fonts, snap, peaks);
+        draw::set_theme(&self.config.accent, self.config.light);
         self.scrollbar = None;
         self.strip = None;
         self.out_list = None;
@@ -57,18 +58,57 @@ impl Panel {
         faders.clear();
         let mut ui = Ui { cr, fonts, t: i18n::text(self.lang), pointer: self.pointer, pressed: self.pressed, bounds: None, hots, faders };
 
-        ui.fill(self.window(), 28.0, BG);
-        self.header(&mut ui);
-        self.page(&mut ui, snap, peaks);
-        footer::draw(self, &mut ui, snap.autostart);
+        self.base(&mut ui, snap, peaks);
         if self.language_open {
             footer::language_menu(self, &mut ui);
         }
         self.dialog(&mut ui, snap);
         menu::draw(self, &mut ui);
+        self.toast(&mut ui);
 
         self.hots = ui.hots;
         self.faders = ui.faders;
+    }
+
+    /// The panel without anything open on top.
+    fn base(&mut self, ui: &mut Ui, snap: &Snapshot, peaks: &HashMap<String, f32>) {
+        ui.fill(self.window(), 28.0, theme().bg);
+        self.header(ui);
+        self.page(ui, snap, peaks);
+        footer::draw(self, ui, snap.autostart);
+    }
+
+    /// Draws the mixer once in every theme for the theme dialog, so each preview
+    /// is what a press gives. They stay until the dialog closes or its light
+    /// switch changes. Runs before the frame itself, which then records its own
+    /// scroll areas over the ones left here.
+    fn shoot_themes(&mut self, fonts: &Fonts, snap: &Snapshot, peaks: &HashMap<String, f32>) {
+        if !matches!(self.overlay, Overlay::Themes) {
+            self.theme_shots = None;
+            return;
+        }
+        let size = dialogs::theme_shot_size(self);
+        let light = self.config.light;
+        if self.theme_shots.as_ref().is_some_and(|shots| shots.light == light && shots.size == size) {
+            return;
+        }
+        let page = std::mem::replace(&mut self.page, Page::Mix);
+        let accent = self.config.accent.clone();
+        let mut pictures = Vec::with_capacity(draw::THEMES.len());
+        for info in &draw::THEMES {
+            self.config.accent = info.id.to_string();
+            draw::set_theme(info.id, light);
+            let surface = draw::surface_wh(size.0, size.1).expect("surface");
+            let cr = Context::new(&surface).expect("context");
+            let (w, h) = self.size_f();
+            cr.scale(f64::from(size.0) / w, f64::from(size.1) / h);
+            let mut ui = Ui { cr: &cr, fonts, t: i18n::text(self.lang), pointer: None, pressed: false, bounds: None, hots: Vec::new(), faders: Vec::new() };
+            self.base(&mut ui, snap, peaks);
+            pictures.push(surface);
+        }
+        self.config.accent = accent;
+        self.page = page;
+        self.theme_shots = Some(dialogs::ThemeShots { light, size, pictures });
     }
 
     /// What the frame needs from the worker's snapshot before anything is drawn.
@@ -115,6 +155,17 @@ impl Panel {
         }
     }
 
+    /// A short message over the lower edge of the panel: why a press did nothing.
+    fn toast(&self, ui: &mut Ui) {
+        let Some((text, _)) = &self.notice else { return };
+        let window = self.window();
+        let font = Font::regular(15.0);
+        let w = (ui.text_width(font, text) + 56.0).min(window.w - 80.0);
+        let pill = Rect::new(window.x + (window.w - w) / 2.0, window.y + window.h - 148.0, w, 48.0);
+        ui.fill(pill, 24.0, draw::theme().text);
+        ui.label_fit(font, draw::theme().bg, pill.x + 28.0, pill.y + 29.0, w - 52.0, text);
+    }
+
     /// The open dialog, if any.
     fn dialog(&mut self, ui: &mut Ui, snap: &Snapshot) {
         match &self.overlay {
@@ -122,6 +173,7 @@ impl Panel {
             Overlay::Add => dialogs::add(self, ui, snap),
             Overlay::Mic => dialogs::mic(self, ui, snap),
             Overlay::Settings => dialogs::settings(self, ui),
+            Overlay::Themes => dialogs::themes(self, ui),
             Overlay::AppsList => apps::list(self, ui, snap),
             Overlay::Confirm(key) => {
                 let key = key.clone();
@@ -147,9 +199,9 @@ impl Panel {
         let t = ui.t;
         let mid = MARGIN + HEADER_H / 2.0;
         let top = mid - HEADER_BUTTON / 2.0;
-        let logo = crate::brand::icon_png(self.config.accent == "pink", 128);
+        let logo = crate::brand::icon_png(draw::theme_info(&self.config.accent).pink_logo, 128);
         draw::paint_png_bytes(ui.cr, logo, Rect::square(MARGIN, mid - 18.0, 36.0));
-        ui.label_mid(TITLE, TEXT, MARGIN + 50.0, mid, t.title);
+        ui.label_mid(TITLE, theme().text, MARGIN + 50.0, mid, t.title);
         let (w, _) = self.size_f();
         if self.page != Page::Mix {
             let back = Rect::new(w - MARGIN - 200.0, top, 200.0, HEADER_BUTTON);
@@ -173,8 +225,8 @@ impl Panel {
         let caption_w = ui.text_width(BUTTON, t.flow);
         let content_w = HEADER_GLYPH + 10.0 + caption_w;
         let start = flow.x + (flow.w - content_w) / 2.0;
-        ui.icon(draw::FLOW_PATH, 24.0, start, mid - 11.0, HEADER_GLYPH, draw::SOFT);
-        ui.label_mid(BUTTON, TEXT, start + 32.0, mid, t.flow);
+        ui.icon(draw::FLOW_PATH, 24.0, start, mid - 11.0, HEADER_GLYPH, draw::theme().soft);
+        ui.label_mid(BUTTON, theme().text, start + 32.0, mid, t.flow);
         ui.hot(Hit::Page(Page::Flow), flow);
     }
 
@@ -196,7 +248,7 @@ impl Panel {
         let hover = dragging || self.pointer.is_some_and(|(px, py)| hit.contains(px, py));
         let (grip_w, grip_h) = (6.0, 56.0);
         let grip = Rect::new(cx - grip_w / 2.0, hit.y + (hit.h - grip_h) / 2.0, grip_w, grip_h);
-        ui.fill(grip, 3.0, if hover { draw::accent() } else { draw::MUTED });
+        ui.fill(grip, 3.0, if hover { draw::accent() } else { draw::theme().muted });
         ui.hot(Hit::Split, hit);
     }
 }
@@ -204,6 +256,6 @@ impl Panel {
 /// A square header button with one glyph.
 fn header_icon(ui: &mut Ui, rect: Rect, path: &str, view: f64, hit: Hit) {
     ui.button(rect, "", ButtonKind::Plain);
-    ui.icon(path, view, rect.x + 13.0, rect.y + 13.0, HEADER_GLYPH, draw::SOFT);
+    ui.icon(path, view, rect.x + 13.0, rect.y + 13.0, HEADER_GLYPH, draw::theme().soft);
     ui.hot(hit, rect);
 }

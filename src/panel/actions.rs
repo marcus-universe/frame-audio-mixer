@@ -2,7 +2,7 @@
 //! a change of the panel's state, the config, or an [`Action`] for the app.
 
 use super::hit::{BusId, Drag, Hit, Pick, Source};
-use super::{eq, fx, Action, Armed, FxSlot, NameEdit, Overlay, Page, Panel};
+use super::{eq, fx, Action, Armed, FxSlot, NameEdit, Overlay, Page, Panel, NOTICE_SHOWN};
 use crate::config::{self, EffectKind, EffectSlot, EqView, ParamEq, Pin};
 use crate::fx::presets;
 use crate::i18n;
@@ -52,7 +52,6 @@ impl Panel {
             Hit::Settings => {
                 self.overlay = Overlay::Settings;
                 self.language_open = false;
-                self.color_open = false;
                 Action::None
             }
             Hit::Autostart(on) => Action::Autostart(on),
@@ -70,13 +69,13 @@ impl Panel {
                 self.config.meters = on;
                 Action::Save
             }
-            Hit::AccentMenu => {
-                self.color_open = !self.color_open;
-                Action::None
+            Hit::Themes => self.open(Overlay::Themes),
+            Hit::Theme(id) => {
+                self.config.accent = id.to_string();
+                Action::Save
             }
-            Hit::Accent(name) => {
-                self.config.accent = name.to_string();
-                self.color_open = false;
+            Hit::Light(on) => {
+                self.config.light = on;
                 Action::Save
             }
             Hit::VstSettings => self.open(Overlay::Vst),
@@ -128,6 +127,7 @@ impl Panel {
                 self.open(Overlay::Add)
             }
             Hit::RenameChannel(index) => match self.config.channels.get(index) {
+                Some(channel) if channel.pc_index().is_some() => self.refuse_rename(),
                 Some(channel) => {
                     let (id, name) = (channel.id.clone(), channel.name.clone());
                     self.begin_name(NameEdit::Rename(id), name)
@@ -169,6 +169,7 @@ impl Panel {
                 Action::Save
             }
             Hit::BusRename(index) => match self.config.b.get(index) {
+                Some(_) if self.config.b_named_by_pc() => self.refuse_rename(),
                 Some(bus) => {
                     let name = bus.name.clone();
                     self.begin_name(NameEdit::Bus(index), name)
@@ -368,7 +369,6 @@ impl Panel {
     fn dismiss(&mut self) -> Action {
         self.overlay = Overlay::None;
         self.pin_app = None;
-        self.color_open = false;
         self.dialog_scroll = 0.0;
         self.name_draft.clear();
         self.name_rejected = false;
@@ -418,7 +418,7 @@ impl Panel {
             return Action::Save;
         }
         let Some(id) = config::next_channel_id(&self.config.channels) else {
-            self.notice = i18n::text(self.lang).name_rejected.to_string();
+            self.tell(i18n::text(self.lang).name_rejected);
             return Action::None;
         };
         self.config.channels.push(config::Channel::new(id.clone(), name));
@@ -436,7 +436,7 @@ impl Panel {
     /// A channel named after a running app, with that app pinned to it and its icon in the strip.
     fn add_app_channel(&mut self, app: &str) -> Action {
         let Some(name) = config::name_from_app(app) else {
-            self.notice = i18n::text(self.lang).name_rejected.to_string();
+            self.tell(i18n::text(self.lang).name_rejected);
             return Action::None;
         };
         let binary = self.binary_of(app);
@@ -459,21 +459,42 @@ impl Panel {
             return Action::None;
         }
         let Some(id) = config::next_channel_id(&self.config.channels) else {
-            self.notice = i18n::text(self.lang).name_rejected.to_string();
+            self.tell(i18n::text(self.lang).name_rejected);
             return Action::None;
         };
-        // "PC1", or "PC1 2" when a channel was already given that name by hand.
-        let base = config::pc_input_name(index);
-        let name = (1..)
-            .map(|n| if n == 1 { base.clone() } else { format!("{base} {n}") })
-            .find(|name| !config::name_taken(&self.config.channels, name, None))
-            .unwrap_or(base);
+        // "PC1 Game", as on the PC. Before a PC has told its names it is "PC1", or
+        // "PC1 2" when a channel was already given that name by hand.
+        let base = self.config.pc_input_label(index);
+        let name = if self.config.pc_devices.is_some() {
+            base
+        } else {
+            let numbered = (1..).map(|n| if n == 1 { base.clone() } else { format!("{base} {n}") });
+            numbered.into_iter().find(|name| !config::name_taken(&self.config.channels, name, None)).unwrap_or_else(|| base.clone())
+        };
         let mut channel = config::Channel::new(id, name);
         channel.pc_input = (index + 1) as u8;
         self.config.channels.push(channel);
         self.channels_changed();
         self.scroll = f64::MAX;
         Action::Save
+    }
+
+    /// Shows a short message for a few seconds.
+    fn tell(&mut self, text: &str) {
+        self.notice = Some((text.to_string(), Instant::now() + NOTICE_SHOWN));
+    }
+
+    /// The name comes from the PC: says where to change it instead.
+    fn refuse_rename(&mut self) -> Action {
+        self.tell(i18n::text(self.lang).name_from_pc);
+        Action::None
+    }
+
+    /// Takes over the names a linked PC reports. True when the config changed
+    /// and has to be saved.
+    pub fn follow_pc(&mut self, link: &frame_link_core::LinkStatus) -> bool {
+        let Some(devices) = link.pc.as_ref().filter(|_| link.connected() && self.config.pc_link) else { return false };
+        self.config.pc_devices.as_ref() != Some(devices) && self.config.follow_pc(devices)
     }
 
     fn binary_of(&self, app: &str) -> String {

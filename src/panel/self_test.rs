@@ -144,6 +144,26 @@ fn clicks() -> Result<(), String> {
     if !matches!(panel.handle(Hit::AddPcInput(9)), Action::None) || panel.config.channels.len() != before + 1 {
         return Err("PC input out of range".into());
     }
+    // Its name belongs to the PC. B1..B4 can be renamed here until a PC names them.
+    let _ = panel.handle(Hit::RenameChannel(before));
+    if !matches!(panel.overlay, Overlay::None) || panel.notice.is_none() {
+        return Err("a PC channel can be renamed".into());
+    }
+    let _ = panel.handle(Hit::BusRename(0));
+    if !matches!(panel.overlay, Overlay::Name(_)) {
+        return Err("B1 cannot be renamed without a PC".into());
+    }
+    panel.overlay = Overlay::None;
+    let mut link = frame_link_core::LinkStatus { state: frame_link_core::LinkState::Connected, ..Default::default() };
+    link.pc = Some(frame_link_core::PcDevices { mics: vec!["B1 Discord".into()], outputs: vec!["PC1 Game".into(), "PC2 Web".into()], mics_installed: 1, outputs_installed: 3 });
+    if !panel.follow_pc(&link) || panel.follow_pc(&link) || panel.config.channels[before].name != "PC2 Web" {
+        return Err("names from the PC".into());
+    }
+    let _ = panel.handle(Hit::BusRename(0));
+    if !matches!(panel.overlay, Overlay::None) {
+        return Err("B1 can be renamed although the PC names it".into());
+    }
+    panel.config.pc_devices = None;
     panel.config.channels.pop();
     panel.channels_changed();
     let _ = panel.handle(Hit::PcLink(false));

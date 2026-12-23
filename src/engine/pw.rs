@@ -736,6 +736,8 @@ struct Bus {
     _link: Option<Filter<LinkTapDsp>>,
     /// Node name of that tap. Empty on a bus without one.
     link_name: String,
+    /// The name apps on the headset show for this bus's microphone.
+    label: String,
     sink_name: String,
     play_name: String,
     /// What leaves this output after its fader: the listen playback, or the PC and B sources.
@@ -1166,7 +1168,7 @@ impl Engine {
         self.strips.retain(|id, _| wanted.contains(id));
         for channel in &self.config.channels {
             let kind = channel.pc_index().map_or(Kind::Channel, Kind::PcInput);
-            let changed = self.strips.get(&channel.id).is_some_and(|strip| strip.label != channel.name || strip.kind != kind);
+            let changed = self.strips.get(&channel.id).is_some_and(|strip| strip.kind != kind || (kind == Kind::Channel && strip.label != channel.name));
             if changed {
                 self.strips.remove(&channel.id);
             }
@@ -1197,10 +1199,13 @@ impl Engine {
                 }
             }
         }
+        // A microphone's name is fixed when its node is made, so a new name means
+        // a new node. The buses are filled in order; later ones are made again too.
+        let kept = self.buses_b.iter().enumerate().take_while(|(index, bus)| bus.label == self.config.b_label(*index)).count();
+        self.buses_b.truncate(kept);
         while self.buses_b.len() < config::B_SLOTS {
             let index = self.buses_b.len();
-            let custom = self.config.b.get(index).map(|bus| bus.name.clone()).unwrap_or_default();
-            let label = if custom.is_empty() { format!("B{}", index + 1) } else { custom };
+            let label = self.config.b_label(index);
             let name = format!("frame_amix_b{}", index + 1);
             let tap = self.pc_link.tap(index);
             match make_send_bus(&self.context, &self.core, &name, &name, &label, bus_key(&format!("b:{index}")), &self.share, tap) {
@@ -1570,6 +1575,7 @@ fn make_listen_bus(context: &ContextRc, core: &CoreRc, name: &str, key: u32, sha
         _meter: None,
         _link: None,
         link_name: String::new(),
+        label: String::new(),
         sink_name: format!("{name}_virtual_sink"),
         emit_name: play_name.clone(),
         play_name,
@@ -1597,6 +1603,7 @@ fn make_send_bus(
         _meter: None,
         _link: None,
         link_name: String::new(),
+        label: label.to_string(),
         sink_name: format!("{name}_virtual_sink"),
         play_name: format!("{name}_virtual_sink_discard"),
         emit_name: source_name.to_string(),

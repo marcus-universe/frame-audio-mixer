@@ -61,6 +61,8 @@ struct Shared {
     unreachable: AtomicBool,
     /// One `STATE_*` per node: the microphones first, then the outputs.
     states: [AtomicU8; STREAMS * 2],
+    /// How many of them have a device; the setting switches the others off.
+    expected: usize,
 }
 
 impl Shared {
@@ -72,7 +74,7 @@ impl Shared {
 
     /// True once every node has reported in, one way or the other.
     fn settled(&self) -> bool {
-        self.unreachable.load(Ordering::Relaxed) || self.states.iter().all(|state| state.load(Ordering::Relaxed) != STATE_MISSING)
+        self.unreachable.load(Ordering::Relaxed) || self.states.iter().filter(|state| state.load(Ordering::Relaxed) != STATE_MISSING).count() >= self.expected
     }
 }
 
@@ -92,13 +94,14 @@ impl Backend {
             stop: AtomicBool::new(false),
             unreachable: AtomicBool::new(false),
             states: std::array::from_fn(|_| AtomicU8::new(STATE_MISSING)),
+            expected: Kind::BOTH.into_iter().flat_map(|kind| config.installed(kind)).filter(|on| **on).count(),
         });
-        let mics = (0..STREAMS).map(|index| Slot {
-            spec: Spec::new(Kind::Mic, index, &config.mic_devices[index]),
+        let mics = (0..STREAMS).filter(|index| config.mics_installed[*index]).map(|index| Slot {
+            spec: Spec::new(Kind::Mic, index, &description(config, Kind::Mic, index)),
             end: End::Mic(link.playback(index)),
         });
-        let outputs = (0..STREAMS).map(|index| Slot {
-            spec: Spec::new(Kind::Output, index, &config.output_devices[index]),
+        let outputs = (0..STREAMS).filter(|index| config.outputs_installed[*index]).map(|index| Slot {
+            spec: Spec::new(Kind::Output, index, &description(config, Kind::Output, index)),
             end: End::Output(link.capture(index)),
         });
         let slots: Vec<Slot> = mics.chain(outputs).collect();
@@ -144,6 +147,7 @@ fn device_state(state: u8) -> DeviceState {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Spec {
     kind: Kind,
+    index: usize,
     /// `frame_link_b1` … `frame_link_pc4`: the stable name scripts and saved
     /// app settings refer to.
     node_name: String,
@@ -151,13 +155,22 @@ struct Spec {
     description: String,
 }
 
+/// The name of a stream's device: what the user set, or the other device named
+/// in the settings.
+fn description(config: &Config, kind: Kind, index: usize) -> String {
+    let other = config.other_device(kind, index);
+    if other.is_empty() { config.label(kind, index) } else { other.to_string() }
+}
+
 impl Spec {
     fn new(kind: Kind, index: usize, description: &str) -> Self {
         let node_name = format!("frame_link_{}{}", kind.prefix().to_ascii_lowercase(), index + 1);
-        let description = description.trim();
-        // An empty name in the settings would leave a nameless device in every list.
-        let description = if description.is_empty() { crate::config::device_name(kind, index) } else { description.to_string() };
-        Self { kind, node_name, description }
+        Self { kind, index, node_name, description: description.trim().to_string() }
+    }
+
+    /// The place of this stream in `Shared::states`.
+    fn state_index(&self) -> usize {
+        self.index + if self.kind == Kind::Mic { 0 } else { STREAMS }
     }
 
     fn media_class(&self) -> &'static str {
@@ -253,7 +266,9 @@ fn session(shared: &Arc<Shared>, slots: &mut [Slot]) -> anyhow::Result<Ended> {
         .register();
 
     let mut nodes = Vec::with_capacity(slots.len());
-    for (index, slot) in slots.iter_mut().enumerate() {
+    let wanted = slots.len();
+    for slot in slots {
+        let index = slot.spec.state_index();
         let name = slot.spec.description.clone();
         match Node::new(&core, slot, Arc::clone(shared), index, honor_request) {
             Ok(node) => nodes.push(node),
@@ -263,7 +278,7 @@ fn session(shared: &Arc<Shared>, slots: &mut [Slot]) -> anyhow::Result<Ended> {
             }
         }
     }
-    crate::log::line(&format!("connected to PipeWire: {} of {} sound devices created", nodes.len(), STREAMS * 2));
+    crate::log::line(&format!("connected to PipeWire: {} of {} sound devices created", nodes.len(), wanted));
 
     let poll_loop = mainloop.clone();
     let poll_shared = Arc::clone(shared);
@@ -536,9 +551,7 @@ mod tests {
 
     #[test]
     fn empty_description_should_fall_back_to_the_stream_name() {
-        let spec = Spec::new(Kind::Output, 1, "  ");
-
-        assert_eq!(spec.description, "Steam Streaming Out PC2");
+        assert_eq!(description(&Config::default(), Kind::Output, 1), "PC2 Steam Streaming Out");
     }
 
     #[test]
@@ -559,7 +572,7 @@ mod tests {
     }
 
     fn shared(states: [u8; STREAMS * 2], unreachable: bool) -> Shared {
-        Shared { stop: AtomicBool::new(false), unreachable: AtomicBool::new(unreachable), states: states.map(AtomicU8::new) }
+        Shared { stop: AtomicBool::new(false), unreachable: AtomicBool::new(unreachable), states: states.map(AtomicU8::new), expected: STREAMS * 2 }
     }
 
     #[test]

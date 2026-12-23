@@ -191,7 +191,7 @@ fn run(rx: mpsc::Receiver<Job>, snap: Arc<Mutex<Snapshot>>, config: Config) {
         vst_status: HashMap::new(),
         link: frame_link_core::LinkStatus::default(),
     };
-    install_icons(&state.config.accent);
+    install_icons(pink_logo(&state.config));
     refresh_facts(&mut state, true);
     let initial = state.config.clone();
     apply_config(&mut state, initial);
@@ -377,12 +377,12 @@ fn publish(snap: &Mutex<Snapshot>, state: &State) {
 
 fn apply_config(state: &mut State, config: Config) {
     let was = state.config.mix_on;
-    let old_accent = state.config.accent.clone();
+    let old_logo = pink_logo(&state.config);
     let first = !state.booted;
     state.booted = true;
     state.config = config;
-    if state.config.accent != old_accent {
-        install_icons(&state.config.accent);
+    if pink_logo(&state.config) != old_logo {
+        install_icons(pink_logo(&state.config));
     }
     write_names(&state.config.channels);
     if state.config.mix_on && (first || !was) {
@@ -931,8 +931,11 @@ fn float_wav(rate: u32, channels: u16, frames: &[[f32; 2]]) -> Vec<u8> {
     bytes
 }
 
-fn install_icons(accent: &str) {
-    let pink = accent == "pink";
+fn pink_logo(config: &Config) -> bool {
+    crate::draw::theme_info(&config.accent).pink_logo
+}
+
+fn install_icons(pink: bool) {
     let home = std::env::var("HOME").unwrap_or_default();
     let data = std::env::var("XDG_DATA_HOME").unwrap_or_else(|_| format!("{home}/.local/share"));
     for size in [48u32, 128, 256] {

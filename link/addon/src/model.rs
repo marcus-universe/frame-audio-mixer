@@ -2,27 +2,7 @@
 //! overlay only meet through these types.
 
 use frame_link_core::LinkStatus;
-pub use frame_link_core::STREAMS;
-
-/// The two kinds of stream, as the PC sees them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
-    /// B1–B4 of the headset mixer, arriving on the PC as microphones.
-    Mic,
-    /// PC1–PC4: PC outputs whose sound is sent to the headset mixer.
-    Output,
-}
-
-impl Kind {
-    /// "B" or "PC": stream `index` of this kind is labelled `{prefix}{index + 1}`.
-    #[must_use]
-    pub fn prefix(self) -> &'static str {
-        match self {
-            Kind::Mic => "B",
-            Kind::Output => "PC",
-        }
-    }
-}
+pub use frame_link_core::{Kind, STREAMS};
 
 /// Whether the PC sound device behind a stream is there.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -56,7 +36,7 @@ impl AudioStatus {
 /// Everything the overlay draws, taken at one moment.
 #[derive(Debug, Clone, Default)]
 pub struct Snapshot {
-    /// Session with the headset. `link.names` are the headset's names for B1–B4.
+    /// Session with the headset.
     /// `link.remote_recv` has a bit per PC output the headset mixer has a channel for.
     /// `link.receiving` and `link.sending` have a bit per stream carrying sound now.
     pub link: LinkStatus,
@@ -64,9 +44,23 @@ pub struct Snapshot {
     /// The user's switches: which microphones the PC takes, which outputs it sends.
     pub mics_on: [bool; STREAMS],
     pub outputs_on: [bool; STREAMS],
+    /// The devices' names behind their tags, and which are installed.
+    pub mic_names: [String; STREAMS],
+    pub output_names: [String; STREAMS],
+    pub mics_installed: [bool; STREAMS],
+    pub outputs_installed: [bool; STREAMS],
 }
 
 impl Snapshot {
+    /// The name of a stream's device, and whether that device is installed.
+    #[must_use]
+    pub fn device(&self, kind: Kind, index: usize) -> (&str, bool) {
+        match kind {
+            Kind::Mic => (&self.mic_names[index], self.mics_installed[index]),
+            Kind::Output => (&self.output_names[index], self.outputs_installed[index]),
+        }
+    }
+
     #[must_use]
     pub fn switched_on(&self, kind: Kind) -> &[bool; STREAMS] {
         match kind {

@@ -63,3 +63,26 @@ through the OpenVR API (Valve Corporation, BSD-3-Clause), whose library is
 loaded from the installed SteamVR and is not shipped. The add-on is built
 from Rust crates under MIT, Apache-2.0, BSD and Zlib licenses; `cargo tree`
 in link/addon lists them.
+
+Frame Audio Link Setup (link/setup) draws its window with egui and eframe
+(Emil Ernerfeldt and contributors, MIT or Apache-2.0,
+https://github.com/emilk/egui) and the fonts installed on the PC. Its other
+crates are listed by `cargo tree` in link/setup.
+
+The themes of the mixer panel (src/draw/themes.rs) use colors of these
+palettes. Only color values are taken over, adjusted where text needs more
+contrast:
+
+- Catppuccin (Mocha, Latte) - MIT, https://github.com/catppuccin/catppuccin
+- Nord - MIT, https://github.com/nordtheme/nord
+- Synthwave - after SynthWave '84 by Robb Owen, MIT,
+  https://github.com/robb0wen/synthwave-vscode
+- Dracula (and Alucard) - MIT, https://github.com/dracula/dracula-theme
+- Tokyo Night (and its light version) - enkia, MIT,
+  https://github.com/tokyo-night/tokyo-night-vscode-theme
+- Monokai - the colors of the editor theme by Wimer Hazenberg,
+  https://monokai.pro
+- Rose Pine (and Dawn) - MIT, https://github.com/rose-pine/rose-pine-theme
+
+Blue, Pink, Matrix, Nightcall, and the light versions of Synthwave and Monokai
+are this project's own.

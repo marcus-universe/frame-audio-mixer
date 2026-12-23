@@ -41,7 +41,8 @@ frame-audio-link [COMMAND]
   install       Register with SteamVR, and on Windows create the sound devices.
   uninstall     Undo `install`.
   register      Only register with SteamVR. `unregister` undoes it.
-  devices       Windows: `devices status`, `devices install`, `devices remove`.
+  apply FILE    Windows: `install` with the devices described in FILE. The setup uses it.
+  devices       Windows: `devices status [--json]`, `devices install`, `devices remove`.
   status        Print what the link and the sound devices are doing, for ten seconds.
   preview DIR   Write pictures of the overlay in its main states into DIR.
   version       Print the version.";
@@ -60,6 +61,8 @@ fn main() -> ExitCode {
         "uninstall" => uninstall(),
         "register" => manifest::install().context("registering with SteamVR"),
         "unregister" => manifest::uninstall().context("removing the SteamVR registration"),
+        #[cfg(windows)]
+        "apply" => apply(args.get(1).map(String::as_str)),
         "devices" => devices(args.get(1).map_or("status", String::as_str)),
         "status" => status(),
         "preview" => ui::write_previews(std::path::Path::new(args.get(1).map_or(".", String::as_str))),
@@ -111,11 +114,31 @@ fn install() -> anyhow::Result<()> {
     manifest::install().context("registering with SteamVR")?;
     println!("Registered with SteamVR. It starts Frame Audio Link with the next VR session.");
     #[cfg(windows)]
-    devices::install().context(
+    devices::apply(&devices::Plan::of(&Config::load(&config::path()))).context(
         "creating the sound devices. The add-on is registered and runs without them; \
          run `frame-audio-link devices install` to try again, or name other virtual cables in the settings",
     )?;
     println!("Frame Audio Link is installed.");
+    Ok(())
+}
+
+/// Registers with SteamVR, makes the devices match the plan in `file`, and
+/// keeps the plan in the settings, where a running add-on notices it.
+#[cfg(windows)]
+fn apply(file: Option<&str>) -> anyhow::Result<()> {
+    let plan = devices::Plan::read(std::path::Path::new(file.context("`apply` needs the file with the device plan")?))?;
+    devices::apply(&plan)?;
+    // Only now: the settings say what is on the PC, not what was tried.
+    let path = config::path();
+    let mut config = Config::load(&path);
+    plan.store(&mut config);
+    config.save(&path).context("saving the settings")?;
+    // Last, because a PC that never ran SteamVR cannot be registered yet.
+    if let Err(err) = manifest::install() {
+        // The devices are there and work; the setup shows this line as a hint.
+        println!("WARNING: not registered with SteamVR: {err:#}");
+    }
+    println!("Frame Audio Link is set up.");
     Ok(())
 }
 
@@ -130,8 +153,14 @@ fn uninstall() -> anyhow::Result<()> {
 #[cfg(windows)]
 fn devices(action: &str) -> anyhow::Result<()> {
     match action {
-        "status" => devices::print_status(),
-        "install" => devices::install(),
+        "status" => devices::print_status(std::env::args().any(|arg| arg == "--json")),
+        "install" => devices::apply(&devices::Plan::of(&Config::load(&config::path()))),
+        // The elevated half of `apply`.
+        "apply" => {
+            let args: Vec<String> = std::env::args().collect();
+            let file = args.iter().position(|arg| arg == "--plan").and_then(|at| args.get(at + 1)).context("`devices apply` needs --plan FILE")?;
+            devices::apply(&devices::Plan::read(std::path::Path::new(file))?)
+        }
         "remove" => devices::remove(),
         other => Err(anyhow::anyhow!("unknown devices action `{other}`: use status, install or remove")),
     }

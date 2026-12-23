@@ -7,12 +7,12 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr, ToSocketAddrs};
 /// adapter that comes up later (the Steam Frame's own wireless adapter only
 /// connects while Steam streams) is picked up.
 #[must_use]
-pub fn candidates(address: &str, port: u16) -> Vec<SocketAddr> {
+pub fn candidates(address: &str, last: &str, port: u16) -> Vec<SocketAddr> {
     let fixed = fixed_address(address, port);
     if !fixed.is_empty() {
         return fixed;
     }
-    let mut out = Vec::new();
+    let mut out = fixed_address(last, port);
     let Ok(interfaces) = if_addrs::get_if_addrs() else { return out };
     for interface in interfaces {
         if interface.is_loopback() {
@@ -63,16 +63,23 @@ mod tests {
 
     #[test]
     fn fixed_ip_should_be_the_only_candidate() {
-        let found = candidates("10.35.78.1", 47_811);
+        let found = candidates("10.35.78.1", "10.0.0.9", 47_811);
 
         assert_eq!(found, vec![SocketAddr::from(([10, 35, 78, 1], 47_811))]);
     }
 
     #[test]
     fn fixed_ip_with_a_port_should_keep_its_port() {
-        let found = candidates(" 10.35.78.1:5000 ", 47_811);
+        let found = candidates(" 10.35.78.1:5000 ", "", 47_811);
 
         assert_eq!(found, vec![SocketAddr::from(([10, 35, 78, 1], 5000))]);
+    }
+
+    #[test]
+    fn last_address_should_be_asked_first() {
+        let found = candidates("", "10.35.78.1", 47_811);
+
+        assert_eq!(found.first(), Some(&SocketAddr::from(([10, 35, 78, 1], 47_811))));
     }
 
     #[test]

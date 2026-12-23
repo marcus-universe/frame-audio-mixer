@@ -26,13 +26,13 @@ curl -fsSL https://frame-audio-mixer.marcus-universe.com/i | sh
 
 - 🛠️ Turn on Developer Mode first: Steam Settings, then System, then **Enable Developer Mode**. Konsole is not in the list until you do.
 - 💻 From a PC: [Install over SSH](docs/install-ssh.md).
-- 🖥️ PC audio devices (Steam Streaming Mic B1–B4 and Out PC1–PC4, Windows and Linux): [Install on the PC](docs/install-pc.md).
+- 🖥️ PC audio devices (B1–B4 and PC1–PC4, Windows and Linux): [Install on the PC](docs/install-pc.md).
 
 ## ✨ Features
 
 - 🧩 **Software channels**: add up to 32 apps as inputs. Pick an app that is already running, or create a named virtual output that any app on the Steam Frame can select. Its sound then arrives in the mixer as its own channel.
 - 🎤 **Virtual microphones**: B1 to B4, named, on top of the PC streaming microphone.
-- 🔗 **PC audio link**: with the Frame Audio Link add-on for SteamVR, B1 to B4 are also four microphones on the PC, and four PC outputs (PC1 to PC4) can be added as channels. Each stream can be switched off to save bandwidth.
+- 🔗 **PC audio link**: with the Frame Audio Link add-on for SteamVR, B1 to B4 are also four microphones on the PC, and four PC outputs (PC1 to PC4) can be added as channels. Each stream can be switched off to save bandwidth. On Windows, a setup lets you choose how many devices you get and what they are called, and the mixer shows the same names.
 - 🎧 **Speakers, Bluetooth and USB**: the mix plays on the Frame speakers, Bluetooth headphones, or USB audio while one is connected.
 - 🎛️ **Effect buses**: FX1 and FX2, each with reverb, compressor, EQ, pitch, flanger and phaser. Every strip can switch either one on, and the result replaces that strip's sound on its own outputs.
 - 🗂️ **Projects**: save the current channels, routing, effects and levels under a name, and load a setup back anytime.
@@ -40,7 +40,8 @@ curl -fsSL https://frame-audio-mixer.marcus-universe.com/i | sh
 - 📊 **Meters, mute and snap**: the same peak scale on every fader, from +6 down to −48, a mute button under each one, and output faders that snap to the marks.
 - ⏺️ **Mix Check**: at the top of Outputs. Pick an output, record up to 10 seconds, then play or pause the take.
 - 🔄 **Orientation**: inputs and outputs each switch between upright faders and rows.
-- 🌐 Seven languages, and a blue or pink color theme.
+- 🎨 **Themes**: Blue, Pink, Catppuccin, Nord, Synthwave, Matrix, Nightcall, Dracula, Tokyo Night, Monokai and Rosé Pine, each dark and light.
+- 🌐 Seven languages.
 
 <table>
   <tr>

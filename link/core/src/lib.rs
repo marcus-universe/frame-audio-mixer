@@ -15,6 +15,7 @@
 
 mod codec;
 mod link;
+pub mod names;
 mod pcm;
 mod playout;
 mod proto;
@@ -22,6 +23,7 @@ mod resample;
 mod sender;
 
 pub use codec::CodecError;
+pub use names::{Kind, PcDevices};
 pub use link::{AllowPeer, Candidates, Link, LinkConfig, LinkError, LinkState, LinkStatus, Role, StreamStats};
 pub use pcm::{PcmReader, PcmWriter};
 pub use proto::{DEFAULT_PORT, PROTOCOL_VERSION};

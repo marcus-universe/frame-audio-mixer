@@ -5,6 +5,9 @@ use std::path::{Path, PathBuf};
 use anyhow::Context;
 use serde::{Deserialize, Serialize};
 
+use frame_link_core::names::{self, PcDevices};
+use frame_link_core::Mask;
+
 use crate::model::{Kind, STREAMS};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -16,17 +19,28 @@ pub struct Config {
     pub outputs: [bool; STREAMS],
     /// The headset's address. Empty finds it on the local networks.
     pub address: String,
+    /// Where the headset was last found. Asked directly besides the search,
+    /// because Wi-Fi often drops the broadcast a search is made of.
+    pub last_address: String,
     /// UDP port the headset mixer listens on.
     pub port: u16,
     /// Opus bit rate of one stereo stream, in kbit/s.
     pub bitrate_kbps: u32,
     /// Sends every frame twice, so a single lost packet is inaudible.
     pub redundancy: bool,
-    /// Names of the PC sound devices behind B1–B4 and PC1–PC4. A device whose
-    /// name starts with the entry is used; change these to route a stream
-    /// through another virtual cable. A microphone entry names the recording
-    /// device applications pick, or the playback device that feeds it when
-    /// the two ends of the cable are separate devices.
+    /// What the user called the devices, without the "B1" or "PC1" in front.
+    /// Empty for the default name. The setup writes these.
+    pub mic_names: [String; STREAMS],
+    pub output_names: [String; STREAMS],
+    /// Which devices exist on this PC. The setup switches the others off, so
+    /// they do not show up in Windows.
+    pub mics_installed: [bool; STREAMS],
+    pub outputs_installed: [bool; STREAMS],
+    /// Other sound devices to use instead of the ones the setup creates:
+    /// another virtual cable, by name. Empty for the setup's device. A
+    /// microphone entry names the recording device applications pick, or the
+    /// playback device that feeds it when the two ends of the cable are
+    /// separate devices.
     pub mic_devices: [String; STREAMS],
     pub output_devices: [String; STREAMS],
     /// The overlay's language as chosen in its language menu: `en`, `ja`,
@@ -41,30 +55,18 @@ impl Default for Config {
             mics: [true; STREAMS],
             outputs: [true; STREAMS],
             address: String::new(),
+            last_address: String::new(),
             port: frame_link_core::DEFAULT_PORT,
             bitrate_kbps: 128,
             redundancy: true,
-            mic_devices: std::array::from_fn(|index| device_name(Kind::Mic, index)),
-            output_devices: std::array::from_fn(|index| device_name(Kind::Output, index)),
+            mic_names: Default::default(),
+            output_names: Default::default(),
+            mics_installed: [true; STREAMS],
+            outputs_installed: [true; STREAMS],
+            mic_devices: Default::default(),
+            output_devices: Default::default(),
         }
     }
-}
-
-/// The name a virtual device gets when this app creates it, next to Steam's
-/// own "Steam Streaming Microphone": "Steam Streaming Mic B1" and
-/// "Steam Streaming Out PC1".
-#[must_use]
-pub fn device_name(kind: Kind, index: usize) -> String {
-    match kind {
-        Kind::Mic => format!("Steam Streaming Mic B{}", index + 1),
-        Kind::Output => format!("Steam Streaming Out PC{}", index + 1),
-    }
-}
-
-/// The names version 0.1.0 gave its devices. A settings file that still holds
-/// one of them follows the rename.
-fn old_device_name(kind: Kind, index: usize) -> String {
-    format!("Frame {}{}", kind.prefix(), index + 1)
 }
 
 impl Config {
@@ -97,17 +99,75 @@ impl Config {
     /// Values a hand-edited file may have pushed out of range are pulled back.
     fn sanitized(mut self) -> Self {
         self.bitrate_kbps = self.bitrate_kbps.clamp(32, 320);
-        for (kind, names) in [(Kind::Mic, &mut self.mic_devices), (Kind::Output, &mut self.output_devices)] {
-            for (index, name) in names.iter_mut().enumerate() {
-                if name.trim().is_empty() || *name == old_device_name(kind, index) {
-                    *name = device_name(kind, index);
+        for (kind, devices) in [(Kind::Mic, &mut self.mic_devices), (Kind::Output, &mut self.output_devices)] {
+            for (index, device) in devices.iter_mut().enumerate() {
+                // Earlier versions wrote their own device's name here.
+                if device.trim().is_empty() || names::is_old_label(kind, index, device) {
+                    device.clear();
                 }
+            }
+        }
+        for (kind, chosen) in [(Kind::Mic, &mut self.mic_names), (Kind::Output, &mut self.output_names)] {
+            for (index, name) in chosen.iter_mut().enumerate() {
+                *name = names::clean(kind, index, name).unwrap_or_default();
             }
         }
         if self.port == 0 {
             self.port = frame_link_core::DEFAULT_PORT;
         }
         self
+    }
+
+    /// The full name of a stream's device: "B1 Discord".
+    #[must_use]
+    pub fn label(&self, kind: Kind, index: usize) -> String {
+        let chosen = match kind {
+            Kind::Mic => &self.mic_names[index],
+            Kind::Output => &self.output_names[index],
+        };
+        names::label(kind, index, chosen)
+    }
+
+    #[must_use]
+    pub fn installed(&self, kind: Kind) -> &[bool; STREAMS] {
+        match kind {
+            Kind::Mic => &self.mics_installed,
+            Kind::Output => &self.outputs_installed,
+        }
+    }
+
+    /// Another device the settings name for this stream. Empty for the one
+    /// the setup creates.
+    #[must_use]
+    pub fn other_device(&self, kind: Kind, index: usize) -> &str {
+        match kind {
+            Kind::Mic => &self.mic_devices[index],
+            Kind::Output => &self.output_devices[index],
+        }
+    }
+
+    /// The devices as the headset is told about them.
+    #[must_use]
+    pub fn pc_devices(&self) -> PcDevices {
+        let labels = |kind| (0..STREAMS).map(|index| self.label(kind, index)).collect();
+        let mask = |installed: &[bool; STREAMS]| installed.iter().enumerate().fold(0, |mask: Mask, (index, on)| mask | (Mask::from(*on) << index));
+        PcDevices {
+            mics: labels(Kind::Mic),
+            outputs: labels(Kind::Output),
+            mics_installed: mask(&self.mics_installed),
+            outputs_installed: mask(&self.outputs_installed),
+        }
+    }
+
+    /// Whether going from `self` to `next` needs the sound devices opened again.
+    #[must_use]
+    pub fn other_devices_than(&self, next: &Self) -> bool {
+        // Windows finds its devices by their tag, whatever comes after it. Linux
+        // creates them, name included.
+        let renamed = cfg!(not(windows)) && (&self.mic_names, &self.output_names) != (&next.mic_names, &next.output_names);
+        renamed
+            || (&self.mics_installed, &self.outputs_installed) != (&next.mics_installed, &next.outputs_installed)
+            || (&self.mic_devices, &self.output_devices) != (&next.mic_devices, &next.output_devices)
     }
 
     pub fn switches_mut(&mut self, kind: Kind) -> &mut [bool; STREAMS] {
@@ -157,19 +217,31 @@ mod tests {
     fn default_devices_should_be_named_after_their_stream() {
         let config = Config::default();
 
-        assert_eq!((config.mic_devices[0].as_str(), config.output_devices[3].as_str()), ("Steam Streaming Mic B1", "Steam Streaming Out PC4"));
+        assert_eq!((config.label(Kind::Mic, 0).as_str(), config.label(Kind::Output, 3).as_str()), ("B1 Steam Streaming Mic", "PC4 Steam Streaming Out"));
     }
 
     #[test]
-    fn old_device_names_should_follow_the_rename() -> anyhow::Result<()> {
-        let config: Config = serde_json::from_str(r#"{"mic_devices":["Frame B1","My cable","",""],"output_devices":["Frame PC1","Frame PC2","Frame PC3","Frame PC4"]}"#)?;
+    fn device_names_of_earlier_versions_should_be_forgotten() -> anyhow::Result<()> {
+        let config: Config = serde_json::from_str(r#"{"mic_devices":["Frame B1","My cable","Steam Streaming Mic B3",""]}"#)?;
+
+        assert_eq!(config.sanitized().mic_devices, ["", "My cable", "", ""]);
+        Ok(())
+    }
+
+    #[test]
+    fn broken_name_in_the_file_should_become_the_default() -> anyhow::Result<()> {
+        let config: Config = serde_json::from_str(r#"{"mic_names":["B1 Discord","a{b","",""]}"#)?;
         let config = config.sanitized();
 
-        assert_eq!(
-            (config.mic_devices[0].as_str(), config.mic_devices[1].as_str(), config.mic_devices[2].as_str(), config.output_devices[3].as_str()),
-            ("Steam Streaming Mic B1", "My cable", "Steam Streaming Mic B3", "Steam Streaming Out PC4")
-        );
+        assert_eq!((config.label(Kind::Mic, 0).as_str(), config.label(Kind::Mic, 1).as_str()), ("B1 Discord", "B2 Steam Streaming Mic"));
         Ok(())
+    }
+
+    #[test]
+    fn headset_should_hear_which_devices_are_installed() {
+        let config = Config { outputs_installed: [true, false, false, true], ..Config::default() };
+
+        assert_eq!(config.pc_devices().outputs_installed, 0b1001);
     }
 
     #[test]

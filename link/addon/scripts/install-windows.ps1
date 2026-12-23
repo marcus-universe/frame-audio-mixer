@@ -22,6 +22,9 @@ $ErrorActionPreference = "Stop"
 $target = Join-Path $env:LOCALAPPDATA "Programs\FrameAudioLink"
 $exe = Join-Path $target "frame-audio-link.exe"
 $settings = Join-Path $env:APPDATA "frame-audio-link"
+# What Frame Audio Link Setup adds, if the add-on was installed with it.
+$shortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Frame Audio Link Setup.lnk"
+$appEntry = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\FrameAudioLink"
 
 if ($Purge -and -not $Uninstall) {
     throw "-Purge only works together with -Uninstall."
@@ -56,6 +59,8 @@ if ($Uninstall) {
         }
         Remove-Item -LiteralPath $target -Recurse -Force
     }
+    if (Test-Path -LiteralPath $shortcut) { Remove-Item -LiteralPath $shortcut -Force }
+    if (Test-Path -LiteralPath $appEntry) { Remove-Item -LiteralPath $appEntry -Recurse -Force }
     if ($Purge -and (Test-Path $settings)) {
         Remove-Item -LiteralPath $settings -Recurse -Force
     }
@@ -105,7 +110,7 @@ Write-Host ""
 Write-Host "Next:"
 Write-Host "  1. Start SteamVR. Frame Audio Link starts with it; its switch is under"
 Write-Host "     Settings > Startup / Shutdown > Choose Startup Overlay Apps."
-Write-Host "  2. In Windows, the microphones are 'Steam Streaming Mic B1' to 'B4' and the outputs"
-Write-Host "     'Steam Streaming Out PC1' to 'PC4'."
+Write-Host "  2. In Windows, the microphones start with B1 to B4 and the outputs with PC1 to PC4."
+Write-Host "     To name them or leave some out, use Frame Audio Link Setup from the download page."
 Write-Host "  3. In Frame Audio Mixer on the headset, route channels to B1-B4, and add"
 Write-Host "     PC1-PC4 as channels with the + button."

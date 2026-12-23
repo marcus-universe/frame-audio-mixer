@@ -5,7 +5,7 @@ use cairo::{Context, Format, ImageSurface};
 use std::f64::consts::PI;
 
 use super::geom::Rect;
-use super::palette::{Rgb, CARD, R_CARD};
+use super::palette::{theme, Rgb, R_CARD};
 
 pub fn surface_wh(width: i32, height: i32) -> Result<ImageSurface, String> {
     ImageSurface::create(Format::ARgb32, width, height).map_err(|e| e.to_string())
@@ -45,7 +45,7 @@ pub fn stroke_round(cr: &Context, rect: Rect, r: f64, c: Rgb, width: f64) {
 }
 
 pub fn card(cr: &Context, rect: Rect) {
-    fill_round(cr, rect, R_CARD, CARD);
+    fill_round(cr, rect, R_CARD, theme().card);
 }
 
 pub fn fill_circle(cr: &Context, cx: f64, cy: f64, r: f64, c: Rgb) {

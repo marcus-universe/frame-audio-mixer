@@ -39,7 +39,7 @@ mod spectrum;
 mod ui;
 mod vst;
 
-pub use demo::render_png;
+pub use demo::{render_png, render_site};
 pub use self_test::self_test;
 
 pub(crate) use hit::{BusId, EqSlider, FaderId, Hit, Pick, Source};
@@ -82,6 +82,8 @@ enum NameEdit {
 }
 
 enum Overlay {
+    /// The theme dialog.
+    Themes,
     None,
     Add,
     Mic,
@@ -134,6 +136,8 @@ pub(crate) enum Drawer {
 }
 
 const DRAWER_MS: f64 = 0.22;
+/// How long a message such as "set on the PC" stays.
+const NOTICE_SHOWN: std::time::Duration = std::time::Duration::from_secs(4);
 
 pub struct Panel {
     pub config: Config,
@@ -141,7 +145,6 @@ pub struct Panel {
     page: Page,
     overlay: Overlay,
     language_open: bool,
-    color_open: bool,
     /// The Mix Check output menu is open.
     pub(crate) check_open: bool,
     /// The Mix Check playback output menu is open.
@@ -159,7 +162,8 @@ pub struct Panel {
     drag: Option<Drag>,
     pointer: Option<(f64, f64)>,
     pressed: bool,
-    notice: String,
+    /// A short message and when it goes away.
+    notice: Option<(String, Instant)>,
     /// Draft shown in the channel-name dialog.
     name_draft: String,
     name_rejected: bool,
@@ -209,6 +213,8 @@ pub struct Panel {
     pub(crate) vst_status: HashMap<String, String>,
     /// The session with Frame Audio Link on the PC, from the snapshot.
     pub(crate) link: frame_link_core::LinkStatus,
+    /// The mixer in every theme, for the open theme dialog.
+    theme_shots: Option<dialogs::ThemeShots>,
 }
 
 pub enum Action {
@@ -242,7 +248,6 @@ impl Panel {
             page: Page::Mix,
             overlay: Overlay::None,
             language_open: false,
-            color_open: false,
             check_open: false,
             play_open: false,
             out_scroll: 0.0,
@@ -256,7 +261,8 @@ impl Panel {
             drag: None,
             pointer: None,
             pressed: false,
-            notice: String::new(),
+            notice: None,
+            theme_shots: None,
             name_draft: String::new(),
             name_rejected: false,
             name_keyboard: false,
@@ -310,6 +316,9 @@ impl Panel {
         let now = Instant::now();
         if self.spectrum_target().is_none() && !self.spectrum.is_clear() {
             self.spectrum.clear();
+        }
+        if self.notice.as_ref().is_some_and(|(_, until)| now > *until) {
+            self.notice = None;
         }
         if self.quit_until.is_some_and(|until| now > until) {
             self.quit_until = None;

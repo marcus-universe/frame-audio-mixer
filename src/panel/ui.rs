@@ -100,7 +100,7 @@ impl Ui<'_> {
 
     /// A dialog surface: one tone above the cards, no outline.
     pub fn sheet(&self, rect: Rect) {
-        self.fill(rect, 24.0, draw::INSET);
+        self.fill(rect, 24.0, draw::theme().inset);
     }
 
     pub fn circle(&self, cx: f64, cy: f64, radius: f64, color: Rgb) {
@@ -184,8 +184,8 @@ impl Ui<'_> {
     /// The fill of a flat control: `rest`, or the shared hover and pressed tones.
     pub fn control_fill(&self, rect: Rect, rest: Rgb) -> Rgb {
         match self.look(rect) {
-            Look::Down => draw::CONTROL_DOWN,
-            Look::Hover => draw::CONTROL_HOVER,
+            Look::Down => draw::theme().control_down,
+            Look::Hover => draw::theme().control_hover,
             Look::Rest => rest,
         }
     }
@@ -238,7 +238,7 @@ impl Ui<'_> {
     /// `hits` are what the first and the second half do.
     pub fn pill_toggle(&mut self, rect: Rect, on: bool, labels: (&str, &str), hits: (Hit, Hit)) {
         let Rect { x, y, w, h } = rect;
-        self.fill(rect, h / 2.0, draw::CONTROL);
+        self.fill(rect, h / 2.0, draw::theme().control);
         let half = w / 2.0;
         let pad = 4.0;
         let sel_x = if on { x + pad } else { x + half };
@@ -246,7 +246,7 @@ impl Ui<'_> {
         for (index, (text, hit)) in [(labels.0, hits.0), (labels.1, hits.1)].into_iter().enumerate() {
             let picked = (index == 0) == on;
             let half_x = x + half * index as f64;
-            let color = if picked { draw::on_accent() } else { draw::SOFT };
+            let color = if picked { draw::on_accent() } else { draw::theme().soft };
             let tw = self.text_width(draw::BUTTON, text);
             self.label_mid(draw::BUTTON, color, half_x + half / 2.0 - tw / 2.0, y + h / 2.0, text);
             self.hot(hit, Rect::new(half_x, y, half, h));
@@ -258,16 +258,16 @@ impl Ui<'_> {
         let rect = Rect::square(x, y, 40.0);
         let look = self.look(rect);
         if look != Look::Rest {
-            self.fill(rect, rect.w / 2.0, if look == Look::Down { draw::CONTROL_DOWN } else { draw::CONTROL_HOVER });
+            self.fill(rect, rect.w / 2.0, if look == Look::Down { draw::theme().control_down } else { draw::theme().control_hover });
         }
-        self.icon(draw::CLOSE_PATH, 1024.0, x + 11.0, y + 11.0, 18.0, draw::SOFT);
+        self.icon(draw::CLOSE_PATH, 1024.0, x + 11.0, y + 11.0, 18.0, draw::theme().soft);
         self.hot(Hit::Dismiss, rect);
     }
 
     /// Dims the panel behind a dialog. A click on it dismisses the dialog.
     pub fn backdrop(&mut self, panel: Rect) {
-        self.fill(panel, 28.0, draw::BG);
-        self.cr.set_source_rgba(0.0, 0.0, 0.0, 0.45);
+        self.fill(panel, 28.0, draw::theme().bg);
+        self.cr.set_source_rgba(0.0, 0.0, 0.0, draw::theme().shade);
         let _ = self.cr.paint();
         self.hot(Hit::Dismiss, panel);
     }

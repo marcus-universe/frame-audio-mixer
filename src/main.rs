@@ -81,7 +81,7 @@ fn main() {
         return;
     }
     if args.iter().any(|arg| arg == "--help") {
-        println!("frame-audio-mixer [--version] [--self-test] [--dump-png PATH] [--language CODE] [--update-install] [engine [--spike]]");
+        println!("frame-audio-mixer [--version] [--self-test] [--dump-png PATH] [--dump-site DIR] [--language CODE] [--update-install] [engine [--spike]]");
         return;
     }
     if args.iter().any(|arg| arg == "--self-test") {
@@ -94,8 +94,9 @@ fn main() {
         }
         return;
     }
-    if let Some(pos) = args.iter().position(|arg| arg == "--dump-png") {
-        let path = args.get(pos + 1).map(String::as_str).unwrap_or("/tmp/frame-audio-mixer.png");
+    let dump = |flag: &str| args.iter().position(|arg| arg == flag).map(|pos| args.get(pos + 1).map(String::as_str));
+    if let Some((path, site)) = dump("--dump-png").map(|path| (path, false)).or(dump("--dump-site").map(|path| (path, true))) {
+        let path = path.unwrap_or(if site { "/tmp/frame-audio-mixer-site" } else { "/tmp/frame-audio-mixer.png" });
         let lang = language_arg(&args);
         let fonts = match draw::Fonts::load() {
             Ok(fonts) => fonts,
@@ -104,7 +105,8 @@ fn main() {
                 std::process::exit(1);
             }
         };
-        if let Err(err) = panel::render_png(&fonts, lang, std::path::Path::new(path)) {
+        let draw = if site { panel::render_site } else { panel::render_png };
+        if let Err(err) = draw(&fonts, lang, std::path::Path::new(path)) {
             eprintln!("{err}");
             std::process::exit(1);
         }
@@ -135,8 +137,8 @@ fn main() {
     let mut levels = meter::Meter::new();
     let feed = MeterFeed::start();
     let mut session: Option<overlay::Session> = None;
-    // Accent of the dashboard icon SteamVR has now. A color change sends the icon again.
-    let mut thumb_accent: Option<String> = None;
+    // Whether the dashboard icon SteamVR has now is the pink one. A change sends the icon again.
+    let mut thumb_accent: Option<bool> = None;
     let mut last_draw = Instant::now() - Duration::from_secs(1);
     loop {
         if STOP.load(Ordering::Relaxed) {
@@ -198,6 +200,10 @@ fn main() {
         ui.tick();
         let visible = session.dashboard_visible();
         let snap = worker.snapshot();
+        if ui.follow_pc(&snap.link) {
+            apply(&worker, &mut ui, panel::Action::Save);
+            dirty = true;
+        }
         // Also with meters off: the Mix Check level bar uses the same feed.
         feed.want(visible);
         feed.want_spectrum(if visible { ui.spectrum_target() } else { None });
@@ -226,8 +232,8 @@ fn main() {
                 let peaks = levels.live();
                 ui.render(&fonts, &snap, peaks)
             };
-            let accent = ui.config.accent.clone();
-            let thumb = if thumb_accent.as_deref() == Some(accent.as_str()) { None } else { Some(ui.thumbnail(&fonts)) };
+            let accent = draw::theme_info(&ui.config.accent).pink_logo;
+            let thumb = if thumb_accent == Some(accent) { None } else { Some(ui.thumbnail(&fonts)) };
             if let Err(err) = session.submit(&pixels, thumb.as_deref()) {
                 eprintln!("frame-audio-mixer: {err}");
             } else {
@@ -336,6 +342,7 @@ fn self_test() -> Result<(), String> {
     engine::self_test()?;
     i18n::self_test()?;
     draw::self_test_paths()?;
+    draw::self_test_themes()?;
     fx::self_test()?;
     panel::self_test()?;
     overlay::self_test()?;

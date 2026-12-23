@@ -2,8 +2,8 @@
 //!
 //! A microphone stream (B1–B4) plays what arrives from the headset into the
 //! playback side of a virtual cable; applications record its capture side,
-//! which is the device the user sees ("Steam Streaming Mic B1"). An output stream (PC1–PC4)
-//! records what applications play on a virtual output ("Steam Streaming Out PC1") with a
+//! which is the device the user sees ("B1 Discord"). An output stream (PC1–PC4)
+//! records what applications play on a virtual output ("PC1 Game") with a
 //! loopback capture.
 //!
 //! All streams are opened in shared mode as 48 kHz float stereo, the format of
@@ -15,6 +15,7 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use anyhow::Context;
+use frame_link_core::names::stream_of;
 use frame_link_core::{Link, PcmReader, PcmWriter, CHANNELS, FRAME, RATE};
 use windows::core::{w, GUID, PCWSTR};
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
@@ -50,6 +51,11 @@ const SUBTYPE_FLOAT: GUID = GUID::from_u128(0x00000003_0000_0010_8000_00aa00389b
 /// two ends of a virtual cable carry the same value. Undocumented but stable
 /// since Windows Vista; the Sound control panel shows it as "Controller".
 const PKEY_ENDPOINT_INSTANCE: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0xb3f8fa53_0004_438e_9003_51a46e139bfc), pid: 2 };
+
+/// The device's name, the part Windows shows in brackets.
+const PKEY_ENDPOINT_ADAPTER: PROPERTYKEY = PROPERTYKEY { fmtid: GUID::from_u128(0xb3f8fa53_0004_438e_9003_51a46e139bfc), pid: 6 };
+/// Part of the instance of every device the setup creates.
+const OWN_INSTANCE: &str = "ROOT\\FRAMEAUDIOLINK\\";
 
 const STATE_MISSING: u8 = 0;
 const STATE_READY: u8 = 1;
@@ -88,8 +94,17 @@ impl Backend {
         let shared = Arc::new(Shared { stop: AtomicBool::new(false), mics: Default::default(), outputs: Default::default() });
         let mut backend = Self { shared, threads: Vec::with_capacity(STREAMS * 2) };
         for index in 0..STREAMS {
-            backend.spawn(Kind::Mic, index, config.mic_devices[index].clone(), Io::Feed(link.playback(index)))?;
-            backend.spawn(Kind::Output, index, config.output_devices[index].clone(), Io::Tap(link.capture(index)))?;
+            for kind in Kind::BOTH {
+                // A device the setup switched off is not looked for.
+                if !config.installed(kind)[index] {
+                    continue;
+                }
+                let io = match kind {
+                    Kind::Mic => Io::Feed(link.playback(index)),
+                    Kind::Output => Io::Tap(link.capture(index)),
+                };
+                backend.spawn(kind, index, config.other_device(kind, index).to_string(), io)?;
+            }
         }
         Ok(backend)
     }
@@ -135,15 +150,15 @@ fn stream_thread(shared: &Shared, kind: Kind, index: usize, device: &str, mut io
     let label = format!("{}{}", kind.prefix(), index + 1);
     let mut last_problem = String::new();
     while !shared.stop.load(Ordering::Relaxed) {
-        let outcome = find_endpoint(kind, device).and_then(|endpoint| match endpoint {
+        let outcome = find_endpoint(kind, index, device).and_then(|endpoint| match endpoint {
             Some(endpoint) => run_stream(shared, &endpoint, &mut io, slot).map(|()| None),
             None => Ok(Some(STATE_MISSING)),
         });
         let (state, problem) = match outcome {
-            Ok(Some(state)) => (state, format!("no sound device named `{device}`")),
+            Ok(Some(state)) => (state, if device.is_empty() { "its sound device is not installed".to_string() } else { format!("no sound device named `{device}`") }),
             // The stream ran until the add-on was told to stop.
             Ok(None) => (STATE_MISSING, String::new()),
-            Err(err) => (STATE_FAILED, format!("`{device}`: {}", err.message())),
+            Err(err) => (STATE_FAILED, format!("the sound device failed: {}", err.message())),
         };
         slot.store(state, Ordering::Relaxed);
         // Reported once, not on every retry.
@@ -159,10 +174,17 @@ fn stream_thread(shared: &Shared, kind: Kind, index: usize, device: &str, mut io
     slot.store(STATE_MISSING, Ordering::Relaxed);
 }
 
-/// The endpoint a stream opens, or `None` while no device has its name.
-fn find_endpoint(kind: Kind, name: &str) -> windows::core::Result<Option<IMMDevice>> {
+/// The endpoint a stream opens, or `None` while its device is not there.
+/// `other` names a device to use instead of the setup's own; empty for that one.
+fn find_endpoint(kind: Kind, index: usize, other: &str) -> windows::core::Result<Option<IMMDevice>> {
     // SAFETY: COM is initialized on this thread for the lifetime of `Com`.
     let enumerator: IMMDeviceEnumerator = unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }?;
+    // Every endpoint of the setup's device for this stream, whatever the user
+    // called it. The playback end is the one to open for both kinds.
+    if other.is_empty() {
+        return Ok(endpoints(&enumerator, eRender)?.into_iter().find(|(_, props)| is_own(props, kind, index)).map(|(device, _)| device));
+    }
+    let name = other;
     match kind {
         Kind::Output => Ok(endpoints(&enumerator, eRender)?.into_iter().find(|(_, props)| name_matches(&props.name, name)).map(|(device, _)| device)),
         Kind::Mic => {
@@ -184,7 +206,14 @@ fn find_endpoint(kind: Kind, name: &str) -> windows::core::Result<Option<IMMDevi
 
 struct EndpointProps {
     name: String,
+    /// The device's name alone.
+    adapter: String,
     instance: String,
+}
+
+/// Whether an endpoint belongs to the setup's device for this stream.
+fn is_own(props: &EndpointProps, kind: Kind, index: usize) -> bool {
+    props.instance.contains(OWN_INSTANCE) && stream_of(kind, unnumbered(&props.adapter)) == Some(index)
 }
 
 fn endpoints(enumerator: &IMMDeviceEnumerator, flow: EDataFlow) -> windows::core::Result<Vec<(IMMDevice, EndpointProps)>> {
@@ -197,6 +226,7 @@ fn endpoints(enumerator: &IMMDeviceEnumerator, flow: EDataFlow) -> windows::core
             let Ok(store) = device.OpenPropertyStore(STGM_READ) else { continue };
             let props = EndpointProps {
                 name: property_text(&store, &PKEY_Device_FriendlyName).unwrap_or_default(),
+                adapter: property_text(&store, &PKEY_ENDPOINT_ADAPTER).unwrap_or_default(),
                 instance: property_text(&store, &PKEY_ENDPOINT_INSTANCE).unwrap_or_default().to_ascii_uppercase(),
             };
             out.push((device, props));
@@ -222,7 +252,8 @@ fn property_text(store: &IPropertyStore, key: &PROPERTYKEY) -> Option<String> {
 /// name, then the device's in brackets, with "2- " in front when two devices
 /// share a name. Either part may be given. `Steam Streaming Mic B1` matches
 /// that endpoint, and `CABLE Output` matches `CABLE Output (VB-Audio Virtual
-/// Cable)`, but `Steam Streaming Mic B1` never matches `... B10`.
+/// Cable)`, but `Steam Streaming Mic B1` never matches `... B10`. The device's
+/// name may hold brackets itself.
 fn name_matches(endpoint: &str, wanted: &str) -> bool {
     let wanted = wanted.trim();
     if wanted.is_empty() {
@@ -236,9 +267,15 @@ fn name_matches(endpoint: &str, wanted: &str) -> bool {
 /// The device's name inside the last brackets, without a "2- " in front.
 fn device_part(endpoint: &str) -> Option<&str> {
     let inner = endpoint.trim_end().strip_suffix(')')?;
-    let inner = &inner[inner.rfind('(')? + 1..];
-    let unnumbered = inner.split_once("- ").filter(|(number, _)| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()));
-    Some(unnumbered.map_or(inner, |(_, rest)| rest).trim())
+    // The endpoint's own name comes first and Windows never puts brackets in it.
+    Some(unnumbered(&inner[inner.find('(')? + 1..]).trim())
+}
+
+/// A device name without the "2- " Windows puts in front of a second device
+/// of the same name.
+fn unnumbered(name: &str) -> &str {
+    let numbered = name.split_once("- ").filter(|(number, _)| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()));
+    numbered.map_or(name, |(_, rest)| rest)
 }
 
 fn link_format() -> WAVEFORMATEXTENSIBLE {
@@ -445,6 +482,27 @@ mod tests {
     #[test]
     fn steam_original_should_not_match_a_new_device() {
         assert!(!name_matches("Mikrofon (Steam Streaming Microphone)", "Steam Streaming Mic B1"));
+    }
+
+    #[test]
+    fn device_name_with_brackets_should_match() {
+        assert!(name_matches("Mikrofon (B1 Discord (Chat))", "B1 Discord (Chat)"));
+    }
+
+    fn own(adapter: &str, instance: &str) -> EndpointProps {
+        EndpointProps { name: String::new(), adapter: adapter.into(), instance: instance.into() }
+    }
+
+    #[test]
+    fn own_device_should_be_found_whatever_it_is_called() {
+        let found = ["B2 Discord", "Steam Streaming Mic B2", "2- B2 Discord"].map(|name| is_own(&own(name, "{1}.ROOT\\FRAMEAUDIOLINK\\0001"), Kind::Mic, 1));
+
+        assert_eq!(found, [true; 3]);
+    }
+
+    #[test]
+    fn foreign_device_with_a_tag_should_not_be_taken() {
+        assert!(!is_own(&own("B1 Voicemeeter", "{1}.ROOT\\MEDIA\\0000"), Kind::Mic, 0));
     }
 
     #[test]

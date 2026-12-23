@@ -17,6 +17,7 @@ mod palette;
 mod shape;
 mod svg;
 mod text;
+mod themes;
 mod widgets;
 
 pub use geom::Rect;
@@ -25,6 +26,7 @@ pub use palette::*;
 pub use shape::*;
 pub use svg::icon;
 pub use text::*;
+pub use themes::{info as theme_info, palette as theme_palette, readable, self_test as self_test_themes, ThemeInfo, THEMES};
 pub use widgets::*;
 
 use cairo::{Context, Format, ImageSurface};
@@ -72,7 +74,7 @@ pub fn self_test_paths() -> Result<(), String> {
         (FLOW_PATH, 24.0),
         (FOLDER_PATH, 24.0),
     ] {
-        icon(&cr, path, view, 0.0, 0.0, 16.0, TEXT);
+        icon(&cr, path, view, 0.0, 0.0, 16.0, theme().text);
     }
     for (name, path, view) in [
         ("headset", HEADSET_VR_PATH, 16.0),
@@ -94,7 +96,7 @@ pub fn self_test_paths() -> Result<(), String> {
         let surface = ImageSurface::create(Format::ARgb32, 64, 64).map_err(|e| e.to_string())?;
         {
             let pc = Context::new(&surface).map_err(|e| e.to_string())?;
-            pc_icon(&pc, 0.0, 0.0, 64.0, TEXT);
+            pc_icon(&pc, 0.0, 0.0, 64.0, theme().text);
         }
         let mut surface = surface;
         surface_to_rgba(&mut surface).chunks(4).filter(|px| px[3] > 160).count()
@@ -108,11 +110,11 @@ pub fn self_test_paths() -> Result<(), String> {
         return Err(format!("list icon coverage {list_ink}"));
     }
     let (fill_c, border, _) = button_colors(ButtonKind::Danger);
-    if (fill_c.r - DANGER_FILL.r).abs() > 0.01 || (border.r - DANGER.r).abs() > 0.01 {
+    if (fill_c.r - theme().danger_fill.r).abs() > 0.01 || (border.r - theme().danger.r).abs() > 0.01 {
         return Err("danger button colors".into());
     }
     let (armed, _, _) = button_colors(ButtonKind::DangerArmed);
-    if (armed.r - DANGER.r).abs() > 0.01 {
+    if (armed.r - theme().danger.r).abs() > 0.01 {
         return Err("armed danger fill".into());
     }
     if fader_icon(FaderGlyph::Speaker, true).0 != SPEAKER_OFF_PATH || fader_icon(FaderGlyph::Mic, true).0 != MIC_OFF_PATH {
@@ -143,10 +145,10 @@ pub fn self_test_paths() -> Result<(), String> {
     }
     let quiet = meter_color(0.2);
     let clip = meter_color(1.2);
-    if (quiet.g - METER_GREEN_LO.g).abs() > 0.2 || (clip.r - METER_RED.r).abs() > 0.01 {
+    if (quiet.g - theme().meter_green_lo.g).abs() > 0.2 || (clip.r - theme().meter_red.r).abs() > 0.01 {
         return Err("meter colors".into());
     }
-    if (meter_color(0.9).r - METER_YELLOW.r).abs() > 0.01 {
+    if (meter_color(0.9).r - theme().meter_yellow.r).abs() > 0.01 {
         return Err("meter yellow".into());
     }
     for mark in [12.0, 6.0, 3.0, 0.0, -6.0, -12.0, -24.0, -48.0] {
@@ -154,9 +156,9 @@ pub fn self_test_paths() -> Result<(), String> {
             return Err(format!("meter mark {mark}"));
         }
     }
-    record_dot(&cr, 8.0, 8.0, 3.0, DANGER);
-    stop_square(&cr, 8.0, 8.0, 6.0, TEXT);
-    play_triangle(&cr, 8.0, 8.0, 8.0, TEXT);
+    record_dot(&cr, 8.0, 8.0, 3.0, theme().danger);
+    stop_square(&cr, 8.0, 8.0, 6.0, theme().text);
+    play_triangle(&cr, 8.0, 8.0, 8.0, theme().text);
     if let Ok(fonts) = Fonts::load() {
         let fader = Fader { db: 100.0, levels: &[0.2, 0.1], meters: true, muted: false, glyph: FaderGlyph::Mic, snaps: true };
         let geom = paint_fader(&cr, &fonts, 8.0, 0.0, 40.0, &fader);

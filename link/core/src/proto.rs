@@ -7,6 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::names::PcDevices;
 use crate::{Mask, STREAMS};
 
 /// UDP port the headset listens on.
@@ -96,6 +97,9 @@ pub(crate) struct State {
     /// Display names of the streams this end sends. The headset names B1–B4.
     #[serde(default)]
     pub names: Vec<String>,
+    /// The PC's sound devices. Only the PC sends them; older versions do not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pc: Option<PcDevices>,
 }
 
 /// One coded frame inside an audio packet.
@@ -238,6 +242,7 @@ pub(crate) fn audio_push(out: &mut Vec<u8>, blob: &Blob<'_>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::names::{label, room, Kind};
 
     #[test]
     fn hello_should_survive_the_wire() {
@@ -250,11 +255,22 @@ mod tests {
 
     #[test]
     fn state_should_carry_its_session() {
-        let state = State { send: 0b0101, recv: 0b1111, active: 0b0001, names: vec!["Discord".into()] };
+        let state = State { send: 0b0101, recv: 0b1111, active: 0b0001, names: vec!["Discord".into()], pc: None };
         let mut wire = Vec::new();
         write_state(&mut wire, 0xdead_beef, &state);
 
         assert_eq!(parse(&wire), Ok((0xdead_beef, Packet::State(state))));
+    }
+
+    #[test]
+    fn state_with_the_longest_names_should_fit_a_datagram() {
+        // Four bytes per character is the most UTF-8 takes.
+        let names = |kind: Kind| (0..STREAMS).map(|index| label(kind, index, &"\u{1F3A7}".repeat(room(kind)))).collect();
+        let pc = PcDevices { mics: names(Kind::Mic), outputs: names(Kind::Output), mics_installed: 15, outputs_installed: 15 };
+        let mut wire = Vec::new();
+        write_state(&mut wire, 1, &State { pc: Some(pc), ..State::default() });
+
+        assert!(wire.len() <= MAX_DATAGRAM, "{} bytes", wire.len());
     }
 
     #[test]

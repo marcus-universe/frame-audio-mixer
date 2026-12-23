@@ -3,7 +3,7 @@
 use super::menu::{self, Menu};
 use super::{FaderId, FxSlot, Hit, Panel, Ui};
 use crate::config::{self, EffectKind, EffectSlot, FxBus};
-use crate::draw::{self, ButtonKind, Fader, FaderGlyph, Font, Rect, Rgb, BUTTON, INSET, MUTED, R_CONTROL, TEXT};
+use crate::draw::{self, ButtonKind, Fader, FaderGlyph, Font, Rect, Rgb, BUTTON, R_CONTROL, theme};
 use crate::i18n;
 
 const ROW_H: f64 = 52.0;
@@ -28,7 +28,7 @@ const ROW_BUTTON_H: f64 = 32.0;
 const SMALL: Font = Font::regular(12.0);
 
 fn bus_color(bus: usize) -> Rgb {
-    if bus == 0 { draw::FX1 } else { draw::FX2 }
+    if bus == 0 { draw::theme().fx1 } else { draw::theme().fx2 }
 }
 
 /// The drawer of one effect bus: its level, then its chain. Where the result goes
@@ -45,7 +45,7 @@ pub(crate) fn draw(panel: &mut Panel, ui: &mut Ui, bus: usize) {
         return;
     }
     ui.fill(Rect::new(card.x + 20.0, card.y + 28.0, 8.0, 20.0), 4.0, bus_color(bus));
-    ui.label(Font::bold(18.0), TEXT, card.x + 36.0, card.y + 44.0, if bus == 0 { t.fx1 } else { t.fx2 });
+    ui.label(Font::bold(18.0), theme().text, card.x + 36.0, card.y + 44.0, if bus == 0 { t.fx1 } else { t.fx2 });
     level_fader(panel, ui, bus, Rect::new(card.x + 12.0, card.y + LEVEL_TOP, card.w - 28.0, LEVEL_H));
 
     let chain = bus_mut(&mut panel.config, bus).chain.clone();
@@ -74,9 +74,9 @@ pub(crate) fn draw(panel: &mut Panel, ui: &mut Ui, bus: usize) {
 
 /// One wide target with a plus. The picker it opens names everything.
 fn add_row(ui: &mut Ui, bus: usize, row: Rect) {
-    ui.fill(row, R_CONTROL, ui.control_fill(row, draw::mix(draw::CONTROL, INSET, 0.5)));
+    ui.fill(row, R_CONTROL, ui.control_fill(row, draw::mix(draw::theme().control, theme().inset, 0.5)));
     let glyph = 28.0;
-    ui.icon(draw::ADD_PATH, 28.0, row.x + (row.w - glyph) / 2.0, row.y + (ROW_H - glyph) / 2.0, glyph, draw::SOFT);
+    ui.icon(draw::ADD_PATH, 28.0, row.x + (row.w - glyph) / 2.0, row.y + (ROW_H - glyph) / 2.0, glyph, draw::theme().soft);
     ui.hot(Hit::FxPicker(bus), row);
 }
 
@@ -85,7 +85,7 @@ fn chain_row(panel: &mut Panel, ui: &mut Ui, at: FxSlot, slot: &EffectSlot, row:
     let t = ui.t;
     let FxSlot { bus, index } = at;
     let Rect { x, y, w, .. } = row;
-    ui.fill(row, R_CONTROL, INSET);
+    ui.fill(row, R_CONTROL, theme().inset);
     ui.fill(Rect::new(x + 12.0, y + 20.0, 8.0, 12.0), 4.0, draw::effect_color(slot.kind));
     grip(ui, x + w - 200.0, y + 16.0);
     ui.hot(Hit::FxGrip { bus, index }, Rect::new(x + w - 210.0, y, 36.0, ROW_H));
@@ -99,14 +99,14 @@ fn chain_row(panel: &mut Panel, ui: &mut Ui, at: FxSlot, slot: &EffectSlot, row:
         };
         match note {
             Some(note) => {
-                ui.label_fit(BUTTON, TEXT, x + 32.0, y + 24.0, w - 250.0, &plugin.name);
-                ui.label_fit(SMALL, MUTED, x + 32.0, y + 42.0, w - 250.0, note);
+                ui.label_fit(BUTTON, theme().text, x + 32.0, y + 24.0, w - 250.0, &plugin.name);
+                ui.label_fit(SMALL, theme().muted, x + 32.0, y + 42.0, w - 250.0, note);
             }
-            None => ui.label_fit(BUTTON, TEXT, x + 32.0, y + 32.0, w - 250.0, &plugin.name),
+            None => ui.label_fit(BUTTON, theme().text, x + 32.0, y + 32.0, w - 250.0, &plugin.name),
         }
         ui.button_hot(action, t.vst_open, ButtonKind::Plain, Hit::VstEditor(plugin.instance.clone()));
     } else {
-        ui.label_fit(BUTTON, TEXT, x + 32.0, y + 32.0, w - 220.0, i18n::effect_name(t, slot.kind));
+        ui.label_fit(BUTTON, theme().text, x + 32.0, y + 32.0, w - 220.0, i18n::effect_name(t, slot.kind));
         ui.button_hot(action, t.edit, ButtonKind::Plain, Hit::FxEdit { bus, index });
     }
     let remove = Rect::new(x + w - 80.0, y + 10.0, 64.0, ROW_BUTTON_H);
@@ -135,13 +135,13 @@ fn editor(panel: &mut Panel, ui: &mut Ui, at: FxSlot, slot: &EffectSlot, x: f64,
     let color = draw::effect_color(slot.kind);
     for param in 0..slot.kind.param_count() {
         let py = y + param as f64 * PARAM_STEP;
-        ui.label(SMALL, MUTED, x, py + 16.0, i18n::param_name(t, slot.kind, param));
+        ui.label(SMALL, theme().muted, x, py + 16.0, i18n::param_name(t, slot.kind, param));
         let track = Rect::new(x + 110.0, py + 8.0, (w - 160.0).max(80.0), TRACK_H);
         let fraction = slot.params[param].clamp(0.0, 1.0);
         ui.fill(track, TRACK_H / 2.0, draw::track());
         ui.fill(track.take_left(track.w * fraction), TRACK_H / 2.0, color);
         ui.fader(FaderId::FxParam { bus, index, param }, track, true);
-        ui.label(SMALL, TEXT, track.x + track.w + 8.0, py + 24.0, &format!("{:.0}%", fraction * 100.0));
+        ui.label(SMALL, theme().text, track.x + track.w + 8.0, py + 24.0, &format!("{:.0}%", fraction * 100.0));
     }
 }
 
@@ -162,11 +162,11 @@ fn pitcher(ui: &mut Ui, at: FxSlot, slot: &EffectSlot, x: f64, y: f64, w: f64) {
 
 /// A slider that is neutral in the middle: the fill grows left or right from there.
 fn bipolar_row(ui: &mut Ui, caption: &str, value: &str, param: f64, color: Rgb, id: FaderId, x: f64, y: f64, w: f64) {
-    ui.label_fit(SMALL, MUTED, x, y + 16.0, 100.0, caption);
+    ui.label_fit(SMALL, theme().muted, x, y + 16.0, 100.0, caption);
     let track = Rect::new(x + 110.0, y + 8.0, (w - 160.0).max(80.0), TRACK_H);
     bipolar_track(ui, track, param, color);
     ui.fader(id, track, true);
-    ui.label(SMALL, TEXT, track.x + track.w + 8.0, y + 24.0, value);
+    ui.label(SMALL, theme().text, track.x + track.w + 8.0, y + 24.0, value);
 }
 
 /// The track, the fill from the center to the value, the center mark and the thumb.
@@ -180,7 +180,7 @@ fn bipolar_track(ui: &mut Ui, track: Rect, param: f64, color: Rgb) {
         let radius = (TRACK_H / 2.0).min(span_w / 2.0);
         ui.fill(Rect::new(thumb.min(center), track.y, span_w, TRACK_H), radius, color);
     }
-    ui.fill(Rect::new(center - 1.0, track.y + 4.0, 2.0, TRACK_H - 8.0), 1.0, MUTED);
+    ui.fill(Rect::new(center - 1.0, track.y + 4.0, 2.0, TRACK_H - 8.0), 1.0, theme().muted);
     ui.circle(thumb, track.y + TRACK_H / 2.0, 9.0, color);
 }
 
@@ -190,17 +190,17 @@ fn pitch_row(ui: &mut Ui, at: FxSlot, slot: &EffectSlot, x: f64, y: f64, w: f64)
     let FxSlot { bus, index } = at;
     let snap = slot.pitch_snap;
     let snap_button = Rect::new(x + w - 76.0, y, 76.0, 28.0);
-    ui.label_fit(SMALL, MUTED, x, y + 18.0, (w - snap_button.w - 72.0).max(40.0), t.param_semitones);
+    ui.label_fit(SMALL, theme().muted, x, y + 18.0, (w - snap_button.w - 72.0).max(40.0), t.param_semitones);
     let shown = config::format_pitch(slot.params[0], snap);
-    ui.label(Font::bold(13.0), TEXT, x + w - snap_button.w - 56.0, y + 18.0, &shown);
+    ui.label(Font::bold(13.0), theme().text, x + w - snap_button.w - 56.0, y + 18.0, &shown);
     let kind = if snap { ButtonKind::Accent } else { ButtonKind::Plain };
     ui.button_hot(snap_button, t.pitch_snap, kind, Hit::FxPitchSnap { bus, index });
 
     // The track sits between its two end labels.
     let (mark, gap) = (28.0, 8.0);
     let track = Rect::new(x + mark + gap, y + 40.0, (w - 2.0 * (mark + gap)).max(48.0), TRACK_H);
-    ui.label(SMALL, MUTED, x, track.y + 16.0, "-12");
-    ui.label(SMALL, MUTED, track.x + track.w + gap, track.y + 16.0, "+12");
+    ui.label(SMALL, theme().muted, x, track.y + 16.0, "-12");
+    ui.label(SMALL, theme().muted, track.x + track.w + gap, track.y + 16.0, "+12");
     bipolar_track(ui, track, slot.params[0], draw::effect_color(slot.kind));
     ui.fader(FaderId::FxParam { bus, index, param: 0 }, track, true);
 }
@@ -209,7 +209,7 @@ fn pitch_row(ui: &mut Ui, at: FxSlot, slot: &EffectSlot, x: f64, y: f64, w: f64)
 fn grip(ui: &Ui, x: f64, y: f64) {
     for row in 0..3 {
         for col in 0..2 {
-            ui.circle(x + col as f64 * 6.0, y + 6.0 + row as f64 * 7.0, 1.6, MUTED);
+            ui.circle(x + col as f64 * 6.0, y + 6.0 + row as f64 * 7.0, 1.6, theme().muted);
         }
     }
 }

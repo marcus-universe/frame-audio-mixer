@@ -26,13 +26,13 @@ curl -fsSL https://frame-audio-mixer.marcus-universe.com/i | sh
 
 - 🛠️ Vorher den Entwicklermodus einschalten: Steam-Einstellungen, dann System, dann **Entwicklermodus aktivieren**. Erst danach steht Konsole in der Liste.
 - 💻 Vom PC aus: [Installation über SSH](docs/install-ssh.de.md).
-- 🖥️ PC-Audiogeräte (Steam Streaming Mic B1–B4 und Out PC1–PC4, Windows und Linux): [Am PC installieren](docs/install-pc.de.md).
+- 🖥️ PC-Audiogeräte (B1–B4 und PC1–PC4, Windows und Linux): [Am PC installieren](docs/install-pc.de.md).
 
 ## ✨ Funktionen
 
 - 🧩 **Softwarekanäle**: bis zu 32 Apps als Eingänge hinzufügen. Eine laufende App wählen oder einen benannten virtuellen Ausgang anlegen, den jede App auf der Steam Frame auswählen kann. Ihr Ton kommt dann als eigener Kanal im Mixer an.
 - 🎤 **Virtuelle Mikrofone**: B1 bis B4, benannt, zusätzlich zum Streaming-Mikrofon am PC.
-- 🔗 **PC-Audio-Link**: Mit dem SteamVR-Add-on Frame Audio Link sind B1 bis B4 auch vier Mikrofone am PC, und vier PC-Ausgänge (PC1 bis PC4) lassen sich als Kanäle hinzufügen. Jeder Stream lässt sich abschalten, um Bandbreite zu sparen.
+- 🔗 **PC-Audio-Link**: Mit dem SteamVR-Add-on Frame Audio Link sind B1 bis B4 auch vier Mikrofone am PC, und vier PC-Ausgänge (PC1 bis PC4) lassen sich als Kanäle hinzufügen. Jeder Stream lässt sich abschalten, um Bandbreite zu sparen. Unter Windows legst du im Setup fest, wie viele Geräte es gibt und wie sie heißen; der Mixer zeigt dieselben Namen.
 - 🎧 **Lautsprecher, Bluetooth und USB**: die Mischung läuft über die Frame-Lautsprecher, Bluetooth-Kopfhörer oder USB-Audio, solange eines verbunden ist.
 - 🎛️ **Effektbusse**: FX1 und FX2, mit Hall, Kompressor, EQ, Pitch, Flanger und Phaser. Jeder Streifen kann beide einschalten; das Ergebnis ersetzt den Klang des Streifens auf dessen eigenen Ausgängen.
 - 🗂️ **Projekte**: Kanäle, Routing, Effekte und Pegel unter einem Namen speichern und jederzeit wieder laden.
@@ -40,7 +40,8 @@ curl -fsSL https://frame-audio-mixer.marcus-universe.com/i | sh
 - 📊 **Pegel, Stumm und Einrasten**: dieselbe Skala an jedem Fader, von +6 bis −48, ein Stumm-Knopf unter jedem Fader, und Ausgangsfader, die an den Marken einrasten.
 - ⏺️ **Mix-Check**: oben bei den Ausgängen. Einen Ausgang wählen, bis zu 10 Sekunden aufnehmen, dann abspielen oder pausieren.
 - 🔄 **Ausrichtung**: Eingänge und Ausgänge wechseln jeweils zwischen stehenden Fadern und Zeilen.
-- 🌐 Sieben Sprachen und ein blaues oder rosa Farbschema.
+- 🎨 **Themes**: Blau, Pink, Catppuccin, Nord, Synthwave, Matrix, Nightcall, Dracula, Tokyo Night, Monokai und Rosé Pine, jeweils dunkel und hell.
+- 🌐 Sieben Sprachen.
 
 <table>
   <tr>

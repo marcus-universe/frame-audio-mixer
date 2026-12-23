@@ -5,7 +5,7 @@
 use cairo::{Context, FillRule, Format, ImageSurface};
 use std::f64::consts::PI;
 
-use super::palette::{Rgb, TEXT};
+use super::palette::{theme, Rgb};
 use super::shape::{fill, surface_to_rgba};
 
 /// One glyph from `path` data in a `view`-sized box, filled into a `size` square.
@@ -26,7 +26,7 @@ pub(super) fn icon_coverage(path: &str, view: f64) -> Result<usize, String> {
     let surface = ImageSurface::create(Format::ARgb32, size, size).map_err(|e| e.to_string())?;
     {
         let cr = Context::new(&surface).map_err(|e| e.to_string())?;
-        icon(&cr, path, view, 0.0, 0.0, size as f64, TEXT);
+        icon(&cr, path, view, 0.0, 0.0, size as f64, theme().text);
     }
     let mut surface = surface;
     let rgba = surface_to_rgba(&mut surface);

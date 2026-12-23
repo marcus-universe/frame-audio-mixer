@@ -6,8 +6,8 @@
 #   ./install-linux.sh --uninstall         remove the add-on and its SteamVR registration
 #   ./install-linux.sh --uninstall --purge also delete its settings
 #
-# Nothing is written outside the home directory. The sound devices (Steam Streaming Mic B1-B4 and
-# Steam Streaming Out PC1-PC4) are PipeWire nodes that exist while the add-on runs, so nothing is
+# Nothing is written outside the home directory. The sound devices (microphones B1-B4 and
+# outputs PC1-PC4) are PipeWire nodes that exist while the add-on runs, so nothing is
 # installed into the sound system. PipeWire is required; PulseAudio alone is not supported.
 set -eu
 
@@ -155,7 +155,7 @@ if "$bin" install; then
     echo "Next steps:"
     echo "  1. Start SteamVR. Frame Audio Link starts with it; switch it off or on under"
     echo "     SteamVR Settings > Startup / Shutdown > Choose Startup Overlay Apps."
-    echo "  2. While it runs, pick Steam Streaming Mic B1-B4 as a microphone and Steam Streaming Out PC1-PC4 as an output"
+    echo "  2. While it runs, pick a device that starts with B1-B4 as a microphone and PC1-PC4 as an output"
     echo "     in any app. Its dashboard overlay switches each stream on or off."
     echo "  3. On the headset, Frame Audio Mixer shows PC1-PC4 in the + dialog."
 else

@@ -2,6 +2,8 @@
 //! The Microphone fader is stored here and applied to the mixer's own node.
 //! It is never written to the system default source.
 
+use frame_link_core::names::without_tag;
+use frame_link_core::{mask_has, Kind, PcDevices};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -159,9 +161,13 @@ pub struct Config {
     /// Level meters on the faders. Off skips the PipeWire taps entirely.
     #[serde(default = "default_true")]
     pub meters: bool,
-    /// "blue" or "pink". Blue is the default logo color, #33C4FF.
+    /// The theme, by its id in `draw::THEMES`. The name is from when there were
+    /// only two accent colors, "blue" and "pink".
     #[serde(default = "default_accent")]
     pub accent: String,
+    /// The theme's light version.
+    #[serde(default)]
+    pub light: bool,
     /// Drag snaps to 20, 50, 80 and 100 %, and those three dots are drawn.
     /// Off leaves only the 100 % line and the drag follows the pointer.
     #[serde(default = "default_true")]
@@ -209,6 +215,10 @@ pub struct Config {
     /// become microphones there, and PC1..PC4 can be added as channels here.
     #[serde(default = "default_true")]
     pub pc_link: bool,
+    /// The PC's sound devices as Frame Audio Link last reported them. From
+    /// then on they name B1..B4 and the PC channels, also while no PC is linked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pc_devices: Option<PcDevices>,
     #[serde(default = "default_version")]
     pub version: u32,
 }
@@ -599,6 +609,7 @@ impl Default for Config {
             mic_source: String::new(),
             meters: true,
             accent: default_accent(),
+            light: false,
             snap: true,
             list: false,
             input_list: false,
@@ -615,8 +626,57 @@ impl Default for Config {
             eq_view: EqView::default(),
             vst_folder: default_vst_folder(),
             pc_link: true,
+            pc_devices: None,
             version: CONFIG_VERSION,
         }
+    }
+}
+
+impl Config {
+    /// Takes over the names the PC reports. True when something changed.
+    pub fn follow_pc(&mut self, devices: &PcDevices) -> bool {
+        let before = (self.pc_devices.clone(), self.b.clone(), self.channels.clone());
+        self.pc_devices = Some(devices.clone());
+        self.name_after_pc();
+        before != (self.pc_devices.clone(), self.b.clone(), self.channels.clone())
+    }
+
+    fn name_after_pc(&mut self) {
+        let Some(devices) = &self.pc_devices else { return };
+        for (index, bus) in self.b.iter_mut().enumerate() {
+            if let Some(name) = devices.name(Kind::Mic, index) {
+                bus.name = without_tag(Kind::Mic, index, &name).to_string();
+            }
+        }
+        for channel in &mut self.channels {
+            if let Some(name) = channel.pc_index().and_then(|index| devices.name(Kind::Output, index)) {
+                channel.name = name;
+            }
+        }
+    }
+
+    /// "PC1 Game", or "PC1" while the PC has not told its name.
+    pub fn pc_input_label(&self, index: usize) -> String {
+        self.pc_devices.as_ref().and_then(|devices| devices.name(Kind::Output, index)).unwrap_or_else(|| pc_input_name(index))
+    }
+
+    /// Whether the PC has output `index` at all. The setup there can switch it off.
+    pub fn pc_input_offered(&self, index: usize) -> bool {
+        self.pc_devices.as_ref().is_none_or(|devices| mask_has(devices.installed(Kind::Output), index))
+    }
+
+    /// "B1 Discord", or "B1" for a virtual microphone without a name.
+    pub fn b_label(&self, index: usize) -> String {
+        let tag = Kind::Mic.tag(index);
+        match self.b.get(index).map(|bus| without_tag(Kind::Mic, index, &bus.name)).filter(|name| !name.is_empty()) {
+            Some(name) => format!("{tag} {name}"),
+            None => tag,
+        }
+    }
+
+    /// B1..B4 are named on the PC once a PC has reported its devices.
+    pub fn b_named_by_pc(&self) -> bool {
+        self.pc_devices.is_some()
     }
 }
 
@@ -857,9 +917,7 @@ fn sanitize(mut config: Config) -> Config {
     sanitize_bus(&mut config.fx_b);
     config.pins.retain(|pin| is_channel_id(&pin.channel) && !pin.app.is_empty());
     config.mic_source = sanitize_mic_source(&config.mic_source);
-    if config.accent != "pink" {
-        config.accent = "blue".into();
-    }
+    config.accent = crate::draw::theme_info(&config.accent).id.into();
     if !config.split.is_finite() || config.split <= 0.0 || config.split >= 1.0 {
         config.split = 0.0;
     }
@@ -1058,6 +1116,7 @@ pub fn load_project(path: &Path, current: &Config) -> Option<Config> {
 fn adopt_project(mut loaded: Config, current: &Config) -> Config {
     loaded.language = current.language.clone();
     loaded.accent = current.accent.clone();
+    loaded.light = current.light;
     loaded.meters = current.meters;
     loaded.snap = current.snap;
     loaded.list = current.list;
@@ -1068,6 +1127,9 @@ fn adopt_project(mut loaded: Config, current: &Config) -> Config {
     loaded.eq_view = current.eq_view;
     loaded.vst_folder = current.vst_folder.clone();
     loaded.pc_link = current.pc_link;
+    // Names belong to the PC, not to the project.
+    loaded.pc_devices = current.pc_devices.clone();
+    loaded.name_after_pc();
     loaded.check_updates = current.check_updates;
     loaded.version = current.version;
     loaded
@@ -1291,5 +1353,39 @@ pub fn self_test() -> Result<(), String> {
         return Err("v4 pitcher changed on load".into());
     }
     let _ = fs::remove_dir_all(&dir);
+    pc_names_self_test()
+}
+
+fn pc_names_self_test() -> Result<(), String> {
+    let mut config = Config::default();
+    config.b[0].name = "Old".into();
+    let mut pc = Channel::new("ch1", "Renamed here");
+    pc.pc_input = 2;
+    config.channels = vec![pc, Channel::new("ch2", "Music")];
+    if config.b_label(0) != "B1 Old" || config.b_label(1) != "B2" || config.pc_input_label(1) != "PC2" || config.b_named_by_pc() || !config.pc_input_offered(3) {
+        return Err("names before a PC reported any".into());
+    }
+    let devices = PcDevices {
+        mics: vec!["B1 Discord".into(), "B2 a\"b".into()],
+        outputs: vec!["PC1 Game".into(), "PC2 Browser".into()],
+        mics_installed: 0b1111,
+        outputs_installed: 0b0011,
+    };
+    if !config.follow_pc(&devices) || config.follow_pc(&devices) {
+        return Err("PC names must change the config once".into());
+    }
+    let names: Vec<&str> = config.channels.iter().map(|channel| channel.name.as_str()).collect();
+    if names != ["PC2 Browser", "Music"] || config.b_label(0) != "B1 Discord" || config.b_label(1) != "B2" {
+        return Err(format!("PC names on channels {names:?} and {}", config.b_label(0)));
+    }
+    if !config.pc_input_offered(1) || config.pc_input_offered(2) || !config.b_named_by_pc() {
+        return Err("PC outputs that are switched off are offered".into());
+    }
+    // A project saved with other names takes the PC's.
+    let mut saved = Config::default();
+    saved.b[0].name = "Older".into();
+    if adopt_project(saved, &config).b_label(0) != "B1 Discord" {
+        return Err("a project brought back an old name".into());
+    }
     Ok(())
 }

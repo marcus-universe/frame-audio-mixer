@@ -3,7 +3,7 @@
 
 use super::{Hit, Panel, Ui};
 use crate::config::{EffectSlot, EqView};
-use crate::draw::{self, Font, Rect, BUTTON, MUTED, R_CONTROL, TEXT};
+use crate::draw::{self, Font, Rect, BUTTON, R_CONTROL, theme};
 use crate::fx::presets;
 use crate::i18n::Text;
 
@@ -28,9 +28,9 @@ struct Row {
 /// A control showing its current value, with a chevron. `rect` anchors the list.
 pub(crate) fn button(panel: &mut Panel, ui: &mut Ui, menu: Menu, rect: Rect, caption: &str) {
     let open = panel.menu == Some(menu);
-    ui.fill(rect, R_CONTROL.min(rect.h / 2.0), ui.control_fill(rect, draw::CONTROL));
-    ui.label_fit(VALUE, TEXT, rect.x + 14.0, rect.y + rect.h / 2.0 + 5.0, rect.w - 44.0, caption);
-    draw::chevron(ui.cr, rect.x + rect.w - 26.0, rect.y + rect.h / 2.0 - 2.0, 12.0, MUTED, false, open);
+    ui.fill(rect, R_CONTROL.min(rect.h / 2.0), ui.control_fill(rect, draw::theme().control));
+    ui.label_fit(VALUE, theme().text, rect.x + 14.0, rect.y + rect.h / 2.0 + 5.0, rect.w - 44.0, caption);
+    draw::chevron(ui.cr, rect.x + rect.w - 26.0, rect.y + rect.h / 2.0 - 2.0, 12.0, theme().muted, false, open);
     if open {
         panel.menu_anchor = rect;
     }
@@ -102,17 +102,17 @@ pub(crate) fn draw(panel: &mut Panel, ui: &mut Ui) {
     let h = rows.len() as f64 * ROW_H + 2.0 * MENU_PAD;
     let list = Rect::new(x, list_top(anchor.y, anchor.h, h, window.h), w, h);
     // A dark rim separates the list from the controls under it.
-    ui.fill(list.inset(-1.0), R_CONTROL + 5.0, draw::BG);
-    ui.fill(list, R_CONTROL + 4.0, draw::CONTROL);
+    ui.fill(list.inset(-1.0), R_CONTROL + 5.0, draw::theme().bg);
+    ui.fill(list, R_CONTROL + 4.0, draw::theme().control);
     for (i, row) in rows.into_iter().enumerate() {
         let area = Rect::new(list.x, list.y + MENU_PAD + i as f64 * ROW_H, list.w, ROW_H);
         let highlight = area.inset_xy(6.0, 2.0);
         if row.selected {
             ui.fill(highlight, 10.0, draw::accent_tint());
         } else if ui.look(area) != draw::Look::Rest {
-            ui.fill(highlight, 10.0, draw::CONTROL_HOVER);
+            ui.fill(highlight, 10.0, draw::theme().control_hover);
         }
-        let ink = if row.selected { draw::accent() } else { TEXT };
+        let ink = if row.selected { draw::accent() } else { theme().text };
         ui.label_fit(Font::weight(row.selected, BUTTON.size), ink, area.x + 16.0, area.y + ROW_H / 2.0 + 5.0, area.w - 32.0, &row.label);
         ui.hot(row.hit, area);
     }

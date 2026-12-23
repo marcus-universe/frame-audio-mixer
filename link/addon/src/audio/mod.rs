@@ -25,7 +25,8 @@ use crate::config::Config;
 use crate::model::AudioStatus;
 
 pub struct Audio {
-    backend: Backend,
+    /// `None` only while the devices are opened again and after that failed.
+    backend: Option<Backend>,
 }
 
 impl Audio {
@@ -35,11 +36,22 @@ impl Audio {
     /// Only when the sound system itself is unusable. A missing device is not
     /// an error: it shows in `status` and is picked up when it appears.
     pub fn start(link: &Link, config: &Config) -> anyhow::Result<Self> {
-        Ok(Self { backend: Backend::start(link, config)? })
+        Ok(Self { backend: Some(Backend::start(link, config)?) })
+    }
+
+    /// Closes every device and opens the ones `config` names now.
+    ///
+    /// # Errors
+    /// As for `start`. No device is open then.
+    pub fn restart(&mut self, link: &Link, config: &Config) -> anyhow::Result<()> {
+        // The old devices go first: on Linux the new ones carry the same node names.
+        self.backend = None;
+        self.backend = Some(Backend::start(link, config)?);
+        Ok(())
     }
 
     #[must_use]
     pub fn status(&self) -> AudioStatus {
-        self.backend.status()
+        self.backend.as_ref().map(Backend::status).unwrap_or_default()
     }
 }

@@ -138,9 +138,12 @@ pub(crate) enum Hit {
 
     // Settings dialog.
     Meters(bool),
-    AccentMenu,
-    /// `blue` or `pink`.
-    Accent(&'static str),
+    /// Opens the theme dialog.
+    Themes,
+    /// A theme by its id.
+    Theme(&'static str),
+    /// The light or the dark version of the theme.
+    Light(bool),
     VstSettings,
     /// The link to Frame Audio Link on the PC, on or off.
     PcLink(bool),

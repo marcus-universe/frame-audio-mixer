@@ -9,7 +9,7 @@
 
 use super::{Hit, HitBounds, Panel, Ui};
 use crate::config;
-use crate::draw::{self, ButtonKind, Device, Font, Look, Rect, Rgb, HEADING, INSET, MUTED, TEXT};
+use crate::draw::{self, ButtonKind, Device, Font, Look, Rect, Rgb, HEADING, theme};
 use crate::graph::Graph;
 use crate::i18n::Text;
 use crate::worker::Snapshot;
@@ -257,7 +257,7 @@ fn model(panel: &Panel, t: &Text, snap: &Snapshot, peaks: &HashMap<String, f32>)
         let from = nodes.len();
         nodes.push(Node {
             key: format!("link:in:{index}"),
-            label: config::pc_input_name(index),
+            label: config.pc_input_label(index),
             sub: if panel.link.connected() { panel.link.peer.clone() } else { t.pc_link_wait.to_string() },
             lane: 0,
             icon: NodeIcon::Pc,
@@ -316,8 +316,7 @@ fn model(panel: &Panel, t: &Text, snap: &Snapshot, peaks: &HashMap<String, f32>)
     }
     let mut b_outs = [0usize; config::B_SLOTS];
     for (index, slot) in b_outs.iter_mut().enumerate() {
-        let custom = &config.b[index].name;
-        let label = if custom.is_empty() { format!("B{}", index + 1) } else { custom.clone() };
+        let label = config.b_label(index);
         let name = format!("frame_amix_b{}_virtual_sink", index + 1);
         *slot = nodes.len();
         nodes.push(Node {
@@ -570,7 +569,7 @@ pub(crate) fn draw(panel: &mut Panel, ui: &mut Ui, snap: &Snapshot, peaks: &Hash
     let card = Rect::new(stage.mix.x, stage.mix.y, stage.w - 2.0 * super::MARGIN, stage.mix.h);
     let Rect { x, y, w, h } = card;
     ui.card(card);
-    ui.label_fit(HEADING, TEXT, x + PAD, y + 40.0, w * TITLE_SHARE, t.flow);
+    ui.label_fit(HEADING, theme().text, x + PAD, y + 40.0, w * TITLE_SHARE, t.flow);
     let title_w = ui.text_width(HEADING, t.flow).min(w * TITLE_SHARE);
     toggle_chip(ui, x + PAD + title_w + 24.0, y + 14.0, t.flow_all, panel.config.flow_apps);
     legend(ui, x + w - PAD, y + 18.0);
@@ -608,7 +607,7 @@ pub(crate) fn draw(panel: &mut Panel, ui: &mut Ui, snap: &Snapshot, peaks: &Hash
     let lane_font = Font::bold(14.0 * scale.clamp(0.75, 1.2));
     for (lane, title) in [t.flow_sources, t.flow_mixer, t.flow_outputs, t.flow_devices].into_iter().enumerate() {
         let lx = origin_x + lane as f64 * (NODE_W + LANE_GAP) * scale;
-        ui.label(lane_font, MUTED, lx, origin_y + 14.0 * scale, title);
+        ui.label(lane_font, theme().muted, lx, origin_y + 14.0 * scale, title);
     }
 
     let hover = ui
@@ -638,7 +637,7 @@ fn empty_notice(ui: &Ui, canvas: Rect) {
     let lines = ui.wrap(NOTICE, canvas.w * 0.7, 3, ui.t.flow_empty);
     let mut ty = canvas.mid_y() - lines.len() as f64 * 11.0;
     for line in &lines {
-        ui.label_centered(NOTICE, MUTED, canvas.x, canvas.w, ty, line);
+        ui.label_centered(NOTICE, theme().muted, canvas.x, canvas.w, ty, line);
         ty += 22.0;
     }
 }
@@ -648,13 +647,13 @@ fn toggle_chip(ui: &mut Ui, x: f64, y: f64, label: &str, on: bool) {
     let h = 34.0;
     let chip = Rect::new(x, y, ui.text_width(CHIP, label) + 46.0, h);
     let look = ui.look(chip);
-    let fill = if on { draw::accent_tint() } else { ui.control_fill(chip, draw::CONTROL) };
+    let fill = if on { draw::accent_tint() } else { ui.control_fill(chip, draw::theme().control) };
     ui.fill(chip, h / 2.0, fill);
     if on && look != Look::Rest {
         ui.stroke(chip.inset(1.0), h / 2.0 - 1.0, draw::accent(), 1.5);
     }
-    ui.circle(x + 17.0, y + h / 2.0, 4.0, if on { draw::accent() } else { MUTED });
-    ui.label_mid(CHIP, if on { TEXT } else { draw::SOFT }, x + 30.0, y + h / 2.0, label);
+    ui.circle(x + 17.0, y + h / 2.0, 4.0, if on { draw::accent() } else { theme().muted });
+    ui.label_mid(CHIP, if on { theme().text } else { draw::theme().soft }, x + 30.0, y + h / 2.0, label);
     ui.hot(Hit::FlowApps, chip);
 }
 
@@ -663,9 +662,9 @@ fn legend(ui: &Ui, right: f64, y: f64) {
     let (t, cr) = (ui.t, ui.cr);
     let mid = y + 11.0;
     let mut x = right;
-    for (label, color, dashed) in [(t.flow_missing, draw::DANGER, true), (t.flow_live, draw::accent(), false)] {
+    for (label, color, dashed) in [(t.flow_missing, draw::theme().danger, true), (t.flow_live, draw::accent(), false)] {
         x -= ui.text_width(LEGEND, label);
-        ui.label_mid(LEGEND, MUTED, x, mid, label);
+        ui.label_mid(LEGEND, theme().muted, x, mid, label);
         x -= 30.0;
         let _ = cr.save();
         if dashed {
@@ -713,14 +712,14 @@ fn paint_edge(cr: &Context, edge: &Edge, from: Rect, to: Rect, scale: f64, lit: 
         EdgeState::Missing => {
             trace(cr);
             cr.set_dash(&[6.0, 4.0], 0.0);
-            cr.set_source_rgba(draw::DANGER.r, draw::DANGER.g, draw::DANGER.b, alpha);
+            cr.set_source_rgba(draw::theme().danger.r, draw::theme().danger.g, draw::theme().danger.b, alpha);
             cr.set_line_width(if lit { 3.0 } else { 2.0 });
             let _ = cr.stroke();
         }
         EdgeState::Idle => {
             trace(cr);
             cr.set_dash(&[2.0, 4.0], 0.0);
-            cr.set_source_rgba(MUTED.r, MUTED.g, MUTED.b, 0.5);
+            cr.set_source_rgba(theme().muted.r, theme().muted.g, theme().muted.b, 0.5);
             cr.set_line_width(2.0);
             let _ = cr.stroke();
         }
@@ -733,7 +732,7 @@ fn paint_edge(cr: &Context, edge: &Edge, from: Rect, to: Rect, scale: f64, lit: 
 fn paint_node(ui: &mut Ui, node: &Node, tile: Rect, scale: f64, hovered: bool, selected: bool) {
     let Rect { x, y, w, h } = tile;
     let r = draw::R_CONTROL * scale;
-    let fill = if hovered { draw::CONTROL_HOVER } else { INSET };
+    let fill = if hovered { draw::theme().control_hover } else { theme().inset };
     let alpha = if node.present { 1.0 } else { 0.55 };
     draw::rounded(ui.cr, tile, r);
     draw::fill(ui.cr, fill, alpha);
@@ -743,22 +742,22 @@ fn paint_node(ui: &mut Ui, node: &Node, tile: Rect, scale: f64, hovered: bool, s
     let pad = 10.0 * scale;
     let icon_s = 22.0 * scale;
     let icon_y = y + (h - icon_s) / 2.0;
-    paint_icon(ui.cr, node.icon, x + pad, icon_y, icon_s, if node.present { draw::SOFT } else { MUTED });
+    paint_icon(ui.cr, node.icon, x + pad, icon_y, icon_s, if node.present { draw::theme().soft } else { theme().muted });
     let text_x = x + pad + icon_s + 8.0 * scale;
     let meter_w = if node.level.is_some() { 14.0 * scale } else { 0.0 };
     let text_w = (x + w - 8.0 * scale - meter_w - text_x).max(10.0);
-    let label_c = if node.muted { MUTED } else { TEXT };
+    let label_c = if node.muted { theme().muted } else { theme().text };
     if node.sub.is_empty() {
         ui.label_fit(Font::bold(15.0 * scale), label_c, text_x, y + h / 2.0 + 5.0 * scale, text_w, &node.label);
     } else {
         ui.label_fit(Font::bold(14.0 * scale), label_c, text_x, y + h / 2.0 - 3.0 * scale, text_w, &node.label);
-        ui.label_fit(Font::regular(11.5 * scale), MUTED, text_x, y + h / 2.0 + 13.0 * scale, text_w, &node.sub);
+        ui.label_fit(Font::regular(11.5 * scale), theme().muted, text_x, y + h / 2.0 + 13.0 * scale, text_w, &node.sub);
     }
     if let Some(level) = node.level {
         let shown = if node.muted { 0.0 } else { level };
         let dot = 4.5 * scale;
         let cx = x + w - 8.0 * scale - dot;
-        let color = if shown > 0.015 { draw::level_color(shown) } else { draw::mix(TEXT, INSET, 0.18) };
+        let color = if shown > 0.015 { draw::level_color(shown) } else { draw::mix(theme().text, theme().inset, 0.18) };
         ui.circle(cx, y + h / 2.0, dot, color);
     }
     // `draw` limits hit areas to the canvas while the tiles are painted.
@@ -787,15 +786,15 @@ fn detail_bar(ui: &mut Ui, model: &Model, selected: Option<usize>, canvas: Rect)
             ui.fill(bar, draw::R_CONTROL, draw::accent_tint());
             let mid = bar.y + bar.h / 2.0;
             let mut left = bar.x + 14.0;
-            ui.label_mid(CHIP, TEXT, left, mid, &node.label);
+            ui.label_mid(CHIP, theme().text, left, mid, &node.label);
             left += ui.text_width(CHIP, &node.label) + 16.0;
             if !node.pw_name.is_empty() {
-                ui.label_fit(HINT, MUTED, left, mid + 4.5, bar.x + bar.w - 46.0 - left, &node.pw_name);
+                ui.label_fit(HINT, theme().muted, left, mid + 4.5, bar.x + bar.w - 46.0 - left, &node.pw_name);
             }
             // The close button dismisses, which also clears the selection.
             ui.close_button(bar.x + bar.w - 42.0, bar.y);
         }
-        None => ui.label_mid(HINT, MUTED, bar.x + 2.0, bar.y + bar.h - 8.0, ui.t.flow_hint),
+        None => ui.label_mid(HINT, theme().muted, bar.x + 2.0, bar.y + bar.h - 8.0, ui.t.flow_hint),
     }
 }
 
@@ -808,8 +807,8 @@ fn zoom_controls(ui: &mut Ui, canvas: Rect) {
     let by = canvas.y + 8.0;
     for (hit, glyph) in [(Hit::FlowZoomIn, "+"), (Hit::FlowZoomOut, "−")] {
         let button = Rect::square(bx, by, s);
-        ui.fill(button, s / 2.0, ui.control_fill(button, draw::CONTROL));
-        ui.label_centered(HEADING, TEXT, bx, s, by + s / 2.0, glyph);
+        ui.fill(button, s / 2.0, ui.control_fill(button, draw::theme().control));
+        ui.label_centered(HEADING, theme().text, bx, s, by + s / 2.0, glyph);
         ui.hot(hit, button);
         bx -= s + 8.0;
     }

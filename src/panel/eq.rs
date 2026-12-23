@@ -3,7 +3,7 @@
 use super::menu::{self, Menu};
 use super::{EqSlider, FaderId, FxSlot, Hit, Overlay, Panel, Ui};
 use crate::config::{BandType, EffectKind, EffectSlot, ParamEq};
-use crate::draw::{self, Font, Rect, HEADING, MUTED, TEXT};
+use crate::draw::{self, Font, Rect, HEADING, theme};
 use crate::fx::dsp::eq_response_db;
 use crate::i18n::Text;
 use cairo::Context;
@@ -24,12 +24,12 @@ pub(crate) fn sheet(panel: &mut Panel, ui: &mut Ui, slot: FxSlot) {
     };
     let sheet = panel.sheet_rect(16.0);
     ui.dialog(panel.window(), sheet);
-    ui.label(HEADING, TEXT, sheet.x + 24.0, sheet.y + 36.0, t.eq_title);
+    ui.label(HEADING, theme().text, sheet.x + 24.0, sheet.y + 36.0, t.eq_title);
     title_buttons(ui, sheet, &eq);
 
     let graph = Rect::new(sheet.x + 28.0, sheet.y + 64.0, sheet.w - 56.0, (sheet.h - 220.0).max(180.0));
     panel.eq_graph = Some(graph);
-    ui.fill(graph, 12.0, draw::BG);
+    ui.fill(graph, 12.0, draw::theme().bg);
     ui.clip_round(graph, 12.0);
     panel.spectrum.paint(ui.cr, panel.config.eq_view, graph);
     ui.unclip();
@@ -38,8 +38,8 @@ pub(crate) fn sheet(panel: &mut Panel, ui: &mut Ui, slot: FxSlot) {
     for (index, item) in eq.bands.iter().enumerate() {
         let px = graph.x + freq_x(item.freq, graph.w);
         let py = graph.y + gain_y(item.gain_db, graph.h);
-        ui.circle(px, py, HANDLE_R, if index == band { draw::accent() } else { TEXT });
-        ui.label_centered(Font::bold(11.0), draw::BG, px - HANDLE_R, 2.0 * HANDLE_R, py, &(index + 1).to_string());
+        ui.circle(px, py, HANDLE_R, if index == band { draw::accent() } else { theme().text });
+        ui.label_centered(Font::bold(11.0), draw::theme().bg, px - HANDLE_R, 2.0 * HANDLE_R, py, &(index + 1).to_string());
         ui.hot(Hit::EqBand(index), Rect::square(px - HANDLE_HIT / 2.0, py - HANDLE_HIT / 2.0, HANDLE_HIT));
     }
 
@@ -57,8 +57,8 @@ fn title_buttons(ui: &mut Ui, sheet: Rect, eq: &ParamEq) {
     for points in [3u8, 6, 8, 12] {
         let on = eq.points == points;
         let button = Rect::new(x, y, 52.0, BUTTON_H);
-        ui.fill(button, 10.0, if on { draw::accent() } else { draw::CONTROL });
-        let ink = if on { draw::on_accent() } else { draw::SOFT };
+        ui.fill(button, 10.0, if on { draw::accent() } else { draw::theme().control });
+        let ink = if on { draw::on_accent() } else { draw::theme().soft };
         ui.label_centered(Font::bold(14.0), ink, x, 52.0, y + 16.0, &points.to_string());
         ui.hot(Hit::EqPoints(points), button);
         x += 58.0;
@@ -73,20 +73,20 @@ fn band_controls(ui: &mut Ui, eq: &ParamEq, band: usize, graph: Rect, y: f64) {
     let t = ui.t;
     let Some(item) = eq.bands.get(band) else { return };
     let x = graph.x;
-    ui.label(Font::bold(14.0), TEXT, x, y + 16.0, &format!("{}", band + 1));
+    ui.label(Font::bold(14.0), theme().text, x, y + 16.0, &format!("{}", band + 1));
     if band == 0 || band + 1 == eq.bands.len() {
         let kind = if band == 0 { eq.low } else { eq.high };
         let filter = Rect::new(x + 36.0, y, 120.0, BUTTON_H);
-        ui.fill(filter, 8.0, draw::CONTROL);
-        ui.label_fit(Font::regular(13.0), TEXT, x + 44.0, y + 20.0, 100.0, type_name(t, kind));
+        ui.fill(filter, 8.0, draw::theme().control);
+        ui.label_fit(Font::regular(13.0), theme().text, x + 44.0, y + 20.0, 100.0, type_name(t, kind));
         ui.hot(Hit::EqType, filter);
     }
     slider(ui, t.eq_freq, &format_freq(item.freq), EqSlider::Freq, x + 170.0, y, 180.0, freq_t(item.freq));
     slider(ui, t.eq_gain, &format!("{:+.1}", item.gain_db), EqSlider::Gain, x + 360.0, y, 160.0, gain_t(item.gain_db));
     slider(ui, t.eq_q, &format!("{:.2}", item.q), EqSlider::Q, x + 530.0, y, 140.0, q_t(item.q));
     let on = Rect::new(x + graph.w - 72.0, y, 64.0, BUTTON_H);
-    ui.fill(on, 8.0, if item.on { draw::accent() } else { draw::CONTROL });
-    ui.label_centered(SMALL_BOLD, if item.on { draw::on_accent() } else { MUTED }, on.x, on.w, y + 16.0, t.eq_band);
+    ui.fill(on, 8.0, if item.on { draw::accent() } else { draw::theme().control });
+    ui.label_centered(SMALL_BOLD, if item.on { draw::on_accent() } else { theme().muted }, on.x, on.w, y + 16.0, t.eq_band);
     ui.hot(Hit::EqBandOn, on);
 }
 
@@ -103,17 +103,17 @@ fn menus_row(panel: &mut Panel, ui: &mut Ui, slot: FxSlot, x: f64, y: f64) {
 }
 
 fn text_button(ui: &mut Ui, rect: Rect, label: &str, hit: Hit) {
-    ui.fill(rect, 8.0, draw::CONTROL);
-    ui.label_centered(Font::regular(13.0), TEXT, rect.x, rect.w, rect.y + 16.0, label);
+    ui.fill(rect, 8.0, draw::theme().control);
+    ui.label_centered(Font::regular(13.0), theme().text, rect.x, rect.w, rect.y + 16.0, label);
     ui.hot(hit, rect);
 }
 
 /// A thin slider with its caption and value above it. `t` is the position, 0 to 1.
 fn slider(ui: &mut Ui, caption: &str, value: &str, id: EqSlider, x: f64, y: f64, w: f64, t: f64) {
-    ui.label(SMALL, MUTED, x, y + 12.0, caption);
-    ui.label(SMALL_BOLD, TEXT, x + 72.0, y + 12.0, value);
+    ui.label(SMALL, theme().muted, x, y + 12.0, caption);
+    ui.label(SMALL_BOLD, theme().text, x + 72.0, y + 12.0, value);
     let track = Rect::new(x, y + 20.0, w, 8.0);
-    ui.fill(track, 4.0, draw::CONTROL);
+    ui.fill(track, 4.0, draw::theme().control);
     ui.fill(track.take_left((w * t).max(4.0)), 4.0, draw::accent());
     // The grab area is taller than the track.
     ui.fader(FaderId::Eq(id), Rect::new(x, track.y - 8.0, w, 24.0), true);
@@ -122,7 +122,7 @@ fn slider(ui: &mut Ui, caption: &str, value: &str, id: EqSlider, x: f64, y: f64,
 /// The dB grid and the response curve.
 fn paint_curve(cr: &Context, eq: &ParamEq, graph: Rect) {
     let Rect { x, y, w, h } = graph;
-    cr.set_source_rgba(draw::MUTED.r, draw::MUTED.g, draw::MUTED.b, 0.35);
+    cr.set_source_rgba(draw::theme().muted.r, draw::theme().muted.g, draw::theme().muted.b, 0.35);
     cr.set_line_width(1.0);
     for db in [-18.0, -12.0, -6.0, 0.0, 6.0, 12.0, 18.0] {
         let py = y + gain_y(db, h);
@@ -139,7 +139,7 @@ fn paint_curve(cr: &Context, eq: &ParamEq, graph: Rect) {
         if i == 0 { cr.move_to(px, py); } else { cr.line_to(px, py); }
     }
     // A dark edge keeps the curve readable on the brightest part of the heat map.
-    cr.set_source_rgba(draw::BG.r, draw::BG.g, draw::BG.b, 0.65);
+    cr.set_source_rgba(draw::theme().bg.r, draw::theme().bg.g, draw::theme().bg.b, 0.65);
     cr.set_line_width(6.0);
     let _ = cr.stroke_preserve();
     let accent = draw::accent();

@@ -4,27 +4,31 @@
 
 # Install the PC audio devices
 
-**Frame Audio Link** is a SteamVR add-on for the PC you stream from. It adds eight sound devices to the PC:
+**Frame Audio Link** is a SteamVR add-on for the PC you stream from. It adds up to eight sound devices to the PC. You choose which ones, and what they are called:
 
 | On the PC | What it is |
 |---|---|
-| **Steam Streaming Mic B1** … **B4** | Microphones. They carry B1–B4 of the mixer on the headset. |
-| **Steam Streaming Out PC1** … **PC4** | Outputs. What plays on them can be added in the mixer as channels PC1–PC4. |
+| **B1 Steam Streaming Mic** … **B4 Steam Streaming Mic** | Microphones. They carry B1–B4 of the mixer on the headset. |
+| **PC1 Steam Streaming Out** … **PC4 Steam Streaming Out** | Outputs. What plays on them can be added in the mixer as channels PC1–PC4. |
+
+The part after B1 or PC1 is yours to choose, for example **B1 Discord** or **PC1 Game**. The mixer on the headset shows the same names.
 
 Steam's own **Steam Streaming Microphone** and **Steam Streaming Speakers** stay as they are.
 
 ## Before you start
 
-- Frame Audio Mixer 2.2 or newer on the headset (see [Install](../README.md#-install)).
+- Frame Audio Mixer 2.3 or newer on the headset (see [Install](../README.md#-install)).
 - SteamVR on the PC, and wireless streaming to the Steam Frame working.
 
 ## Windows
 
-1. Download `frame-audio-link-windows-x86_64.zip` from the [latest release](https://github.com/marcus-universe/frame-audio-mixer/releases/latest) and unpack it.
-2. Double-click **install.cmd**.
-3. Windows asks once for administrator permission. That step creates the eight devices.
+1. Download **Frame Audio Link Setup** (`frame-audio-link-setup-<version>-windows-x86_64.exe`) from the [download page](https://frame-audio-mixer.marcus-universe.com/download.html) or the [latest release](https://github.com/marcus-universe/frame-audio-mixer/releases/latest) and start it. The file is not signed, so Windows SmartScreen may warn: choose **More info**, then **Run anyway**.
+2. Pick how many microphones and outputs you want, and type their names. A device that is switched off does not show up in Windows.
+3. Press **Install**. Windows asks once for administrator permission. That step creates the devices.
 
-Or in PowerShell:
+**Change it later:** open **Frame Audio Link Setup** from the Start menu. It shows the devices you have, also those of an older version. Rename them, switch them off or on, and press **Apply changes**. A device you switch off is disabled, not deleted, so apps find it again when you switch it back on.
+
+Without the setup, in PowerShell (all eight devices, or the ones chosen before):
 
 ```powershell
 irm https://frame-audio-mixer.marcus-universe.com/get-windows | iex
@@ -56,6 +60,8 @@ curl -fsSL https://frame-audio-mixer.marcus-universe.com/get-linux | sh
 
 The program goes to `~/.local/bin/frame-audio-link`. On Linux the eight devices are PipeWire nodes: they exist while the add-on runs, which is while SteamVR runs. Nothing is installed into the sound system.
 
+To name the devices on Linux, or leave some out, see [PC audio link](pc-link.md#names-on-linux).
+
 ## Turn it on in SteamVR
 
 The installer registers the add-on as a startup app. Check that it is switched on: **SteamVR → Settings → Startup / Shutdown → Choose Startup Overlay Apps → Frame Audio Link**.
@@ -64,21 +70,21 @@ The dashboard then has an **Audio Link** tab. It shows whether the headset is fo
 
 ## Use it
 
-- **Headset to PC**: in the mixer, route the microphone or a channel to B1–B4. On the PC, choose **Steam Streaming Mic B1** … **B4** as the microphone in any app (Discord, OBS, a game).
-- **PC to headset**: on the PC, let an app play on **Steam Streaming Out PC1** … **PC4**. In the mixer, press **+** and pick **PC1** … **PC4** under Running.
+- **Headset to PC**: in the mixer, route the microphone or a channel to B1–B4. On the PC, choose **B1 Steam Streaming Mic** … **B4 Steam Streaming Mic** as the microphone in any app (Discord, OBS, a game).
+- **PC to headset**: on the PC, let an app play on **PC1 Steam Streaming Out** … **PC4 Steam Streaming Out**. In the mixer, press **+** and pick **PC1** … **PC4** under Running.
 
 ## Check
 
-- **Windows**: the eight devices are listed in the Sound control panel (`mmsys.cpl`). `frame-audio-link devices status` in a terminal lists them too.
+- **Windows**: the devices are listed in the Sound control panel (`mmsys.cpl`). `frame-audio-link devices status` in a terminal lists them too.
 - **Linux**: while the add-on runs, `pactl list short sources` and `pactl list short sinks` show `frame_link_b1` … and `frame_link_pc1` ….
 - **Overlay says "Searching"**: start wireless streaming on the Steam Frame and open Frame Audio Mixer there. The headset only answers the PC it is streaming from.
-- **Overlay says a device is not installed**: on Windows, run `install.cmd` again.
+- **Overlay says a device is not installed**: on Windows, open **Frame Audio Link Setup** and press **Apply changes**.
 
 The log is in `%APPDATA%\frame-audio-link\frame-audio-link.log` on Windows and in `~/.config/frame-audio-link/frame-audio-link.log` on Linux.
 
 ## Uninstall
 
-- **Windows**: double-click **uninstall.cmd** from the archive. It removes the eight devices, the SteamVR entry and the program.
+- **Windows**: open **Frame Audio Link Setup** and press **Uninstall**, or use **Settings → Apps → Installed apps**. It removes the sound devices, the SteamVR entry and the program. **uninstall.cmd** from the zip archive does the same.
 - **Linux**: run `./install-linux.sh --uninstall` from the archive.
 
 How the link works is in [PC audio link](pc-link.md).

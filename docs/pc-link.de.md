@@ -18,8 +18,8 @@ flowchart LR
     pcch["Kanäle PC1 bis PC4"] --> mix["Ausgänge"]
   end
   subgraph PC["PC · Frame Audio Link"]
-    mics["Mikrofone Steam Streaming Mic B1 bis B4"]
-    outs["Ausgänge Steam Streaming Out PC1 bis PC4"]
+    mics["Mikrofone, etwa B1 Discord"]
+    outs["Ausgänge, etwa PC1 Spiel"]
   end
   b -- "Opus über UDP" --> mics
   outs -- "Opus über UDP" --> pcch
@@ -27,12 +27,14 @@ flowchart LR
 
 ## Am PC installieren
 
-Wie das Add-on und seine acht Audiogeräte unter Windows und Linux installiert werden, steht unter [Am PC installieren](install-pc.de.md).
+Wie das Add-on und seine Audiogeräte unter Windows und Linux installiert werden, steht unter [Am PC installieren](install-pc.de.md).
 
 ## Benutzen
 
-- **Vom Headset zum PC.** Im Mixer das Mikrofon oder einen Kanal mit den Routing-Tasten auf B1–B4 legen. Am PC in einer beliebigen App **Steam Streaming Mic B1** … **B4** als Mikrofon wählen. Ein Name, den ein B-Ausgang im Mixer bekommt, erscheint im Overlay am PC.
-- **Vom PC zum Headset.** Am PC eine App auf **Steam Streaming Out PC1** … **PC4** ausgeben lassen. Im Mixer **+** drücken und **PC1** … **PC4** wählen. Der neue Kanal hat Fader, Mute, Routing und Effekte wie jeder andere.
+- **Vom Headset zum PC.** Im Mixer das Mikrofon oder einen Kanal mit den Routing-Tasten auf B1–B4 legen. Am PC in einer beliebigen App das Gerät, das mit **B1** … **B4** beginnt, als Mikrofon wählen.
+- **Vom PC zum Headset.** Am PC eine App auf dem Gerät ausgeben lassen, das mit **PC1** … **PC4** beginnt. Im Mixer **+** drücken und es wählen. Der neue Kanal hat Fader, Mute, Routing und Effekte wie jeder andere.
+- **Namen.** Die Namen kommen vom PC. Unter Windows legst du sie im **Frame Audio Link Setup** fest: B1–B4 und PC1–PC4 stehen immer davor, der Rest ist frei, zum Beispiel **B1 Discord**. Der Mixer übernimmt die Namen, sobald der PC verbunden ist, und behält sie danach. PC-Kanäle lassen sich im Mixer nicht umbenennen, B1–B4 ebenfalls nicht mehr, sobald ein PC Namen gesendet hat.
+- **Geräte weglassen.** Ein im Setup ausgeschaltetes Gerät ist in Windows deaktiviert. Keine App listet es auf, und auch der Mixer bietet es nicht an.
 - **Streams abschalten.** Im SteamVR-Dashboard **Audio Link** öffnen. Jedes Mikrofon und jeder Ausgang hat einen eigenen Schalter. Ein ausgeschalteter Stream belegt keine Bandbreite.
 - **Im Mixer sehen.** Solange ein PC verbunden ist, zeigen jeder B-Ausgang und jeder PC-Kanal das PC-Symbol. Es ist durchgestrichen, wenn dieser Stream am PC ausgeschaltet ist, bei einem PC-Kanal auch dann, wenn kein PC verbunden ist.
 - **Sprache des Overlays ändern.** Das Overlay startet in der Sprache des PCs. Die Sprachtaste neben dem Titel bietet die sieben Sprachen des Mixers: English, 日本語, 简体中文, Deutsch, Français, Español und Italiano.
@@ -48,6 +50,21 @@ Wie das Add-on und seine acht Audiogeräte unter Windows und Linux installiert w
 - **Netz.** UDP-Port 47811 am Headset. Der PC findet das Headset selbst und nimmt bei zwei Wegen den schnelleren (den direkten Funkadapter oder das Heimnetz).
 - **Last am Headset.** Führen alle acht Streams gleichzeitig Musik, braucht das Kodieren etwa 15 % eines seiner acht Kerne. Ausgeschaltete oder stille Streams kosten nichts.
 
+## Namen unter Linux
+
+Unter Linux gibt es kein Setup-Fenster. Dieselben Einstellungen stehen in `~/.config/frame-audio-link/config.json`; das Add-on übernimmt eine Änderung, während es läuft:
+
+```json
+{
+  "mic_names": ["Discord", "OBS", "", ""],
+  "output_names": ["Spiel", "Musik", "", ""],
+  "mics_installed": [true, true, false, false],
+  "outputs_installed": [true, true, true, true]
+}
+```
+
+Jede Liste geht von B1 bis B4 oder von PC1 bis PC4. Ein leerer Name steht für die Vorgabe. `false` lässt ein Gerät weg. Die übrigen Einträge der Datei unverändert lassen.
+
 ## Andere virtuelle Kabel unter Windows
 
 Für ein anderes virtuelles Kabel (VB-CABLE und ähnliche) mit `install.cmd -NoDevices` installieren und die Geräte in `%APPDATA%\frame-audio-link\config.json` eintragen:
@@ -60,20 +77,21 @@ Ein Gerät wird verwendet, wenn sein Name mit dem Eintrag beginnt.
 ## Wenn etwas nicht stimmt
 
 - Das Overlay sagt, was fehlt: kein Headset gefunden, das Headset hat abgelehnt (es ist mit einem anderen PC verbunden, es streamt nicht von diesem PC, oder beide Seiten brauchen ein Update), oder ein Audiogerät ist nicht installiert.
-- `frame-audio-link status` in einem Terminal zeigt zehn Sekunden lang Link und Geräte. `frame-audio-link devices status` (Windows) listet die acht Geräte auf.
+- `frame-audio-link status` in einem Terminal zeigt zehn Sekunden lang Link und Geräte. `frame-audio-link devices status` (Windows) listet die Geräte auf.
 - Das Protokoll liegt unter Windows in `%APPDATA%\frame-audio-link\frame-audio-link.log`, unter Linux in `~/.config/frame-audio-link/frame-audio-link.log`.
 
 ## Deinstallieren
 
-Windows: `uninstall.cmd` aus dem Archiv doppelklicken (entfernt die acht Geräte, den SteamVR-Eintrag und das Programm). Linux: `~/.local/bin/frame-audio-link uninstall` ausführen und danach `~/.local/bin/frame-audio-link` löschen, oder `install-linux.sh --uninstall` aus dem Archiv starten.
+Windows: **Frame Audio Link Setup** öffnen und **Deinstallieren** drücken (entfernt die Audiogeräte, den SteamVR-Eintrag und das Programm). `uninstall.cmd` aus dem Zip-Archiv macht dasselbe. Linux: `~/.local/bin/frame-audio-link uninstall` ausführen und danach `~/.local/bin/frame-audio-link` löschen, oder `install-linux.sh --uninstall` aus dem Archiv starten.
 
 ## Bauen
 
-`link/core` ist der Link selbst (Protokoll, Codec, Jitter-Puffer), gemeinsam für Mixer und Add-on. `link/addon` ist das Add-on.
+`link/core` ist der Link selbst (Protokoll, Codec, Jitter-Puffer), gemeinsam für Mixer und Add-on. `link/addon` ist das Add-on. `link/setup` ist sein Windows-Setup, das das Add-on enthält.
 
 ```sh
 cd link/core  && cargo test
 cd link/addon && cargo test && cargo build --release
+cd link/setup && cargo test && cargo build --release   # Windows, nach dem Add-on
 ```
 
-`link/addon/scripts/package-windows.ps1` und `package-linux.sh` schreiben die Release-Archive und `SHA256SUMS` nach `link/addon/dist/`. `cargo run --release --example peer` in `link/core` ersetzt die Gegenseite, um eine Seite allein zu testen.
+`link/addon/scripts/package-windows.ps1` und `package-linux.sh` schreiben das Setup, die Release-Archive und `SHA256SUMS` nach `link/addon/dist/`. `cargo run --release --example peer` in `link/core` ersetzt die Gegenseite, um eine Seite allein zu testen.

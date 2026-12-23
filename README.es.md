@@ -26,13 +26,13 @@ curl -fsSL https://frame-audio-mixer.marcus-universe.com/i | sh
 
 - 🛠️ Primero activa el modo de desarrollador: Ajustes de Steam, luego Sistema, luego **Activar modo de desarrollador**. Konsole no aparece en la lista hasta que lo hagas.
 - 💻 Desde un PC: [Instalar por SSH](docs/install-ssh.es.md).
-- 🖥️ Dispositivos de audio del PC (Steam Streaming Mic B1–B4 y Out PC1–PC4, Windows y Linux): [Instalar en el PC](docs/install-pc.es.md).
+- 🖥️ Dispositivos de audio del PC (B1–B4 y PC1–PC4, Windows y Linux): [Instalar en el PC](docs/install-pc.es.md).
 
 ## ✨ Funciones
 
 - 🧩 **Canales de software**: añade hasta 32 apps como entradas. Elige una app que ya esté abierta, o crea una salida virtual con nombre que cualquier app del Steam Frame puede seleccionar. Su sonido llega al mezclador en su propio canal.
 - 🎤 **Micrófonos virtuales**: B1 a B4, con nombre, además del micrófono de streaming del PC.
-- 🔗 **Enlace de audio con el PC**: con el complemento Frame Audio Link para SteamVR, B1 a B4 son también cuatro micrófonos en el PC, y cuatro salidas del PC (PC1 a PC4) se pueden añadir como canales. Cada flujo se puede apagar para ahorrar ancho de banda.
+- 🔗 **Enlace de audio con el PC**: con el complemento Frame Audio Link para SteamVR, B1 a B4 son también cuatro micrófonos en el PC, y cuatro salidas del PC (PC1 a PC4) se pueden añadir como canales. Cada flujo se puede apagar para ahorrar ancho de banda. En Windows, un setup te deja elegir cuántos dispositivos hay y cómo se llaman; el mezclador muestra los mismos nombres.
 - 🎧 **Altavoces, Bluetooth y USB**: la mezcla suena en los altavoces del Frame, en auriculares Bluetooth o en audio USB mientras haya uno conectado.
 - 🎛️ **Buses de efectos**: FX1 y FX2, con reverberación, compresor, EQ, pitch, flanger y phaser. Cada canal puede activar cualquiera de los dos; el resultado sustituye al sonido del canal en sus propias salidas.
 - 🗂️ **Proyectos**: guarda los canales, el enrutado, los efectos y los niveles con un nombre, y carga una configuración cuando quieras.
@@ -40,7 +40,8 @@ curl -fsSL https://frame-audio-mixer.marcus-universe.com/i | sh
 - 📊 **Medidores, silencio y ajuste**: la misma escala en cada fader, de +6 a −48, un botón de silencio debajo de cada uno, y faders de salida que se ajustan a las marcas.
 - ⏺️ **Prueba de mezcla**: arriba en Salidas. Elige una salida, graba hasta 10 segundos y reproduce o pausa la toma.
 - 🔄 **Orientación**: las entradas y las salidas cambian cada una entre faders verticales y filas.
-- 🌐 Siete idiomas, y un tema azul o rosa.
+- 🎨 **Temas**: Azul, Rosa, Catppuccin, Nord, Synthwave, Matrix, Nightcall, Dracula, Tokyo Night, Monokai y Rosé Pine, cada uno oscuro y claro.
+- 🌐 Siete idiomas.
 
 <table>
   <tr>

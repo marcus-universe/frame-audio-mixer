@@ -62,20 +62,20 @@ pub fn button(cr: &Context, fonts: &Fonts, rect: Rect, caption: &str, kind: Butt
         }
         ButtonKind::Danger => {
             let fill_c = match look {
-                Look::Down => DANGER_DOWN,
-                Look::Hover => DANGER_HOVER,
-                Look::Rest => DANGER_FILL,
+                Look::Down => theme().danger_down,
+                Look::Hover => theme().danger_hover,
+                Look::Rest => theme().danger_fill,
             };
-            (fill_c, DANGER, DANGER_TEXT)
+            (fill_c, theme().danger, theme().danger_text)
         }
-        ButtonKind::DangerArmed => (DANGER, DANGER, on_accent()),
+        ButtonKind::DangerArmed => (theme().danger, theme().danger, on_accent()),
         ButtonKind::Plain => {
             let fill_c = match look {
-                Look::Down => CONTROL_DOWN,
-                Look::Hover => CONTROL_HOVER,
-                Look::Rest => CONTROL,
+                Look::Down => theme().control_down,
+                Look::Hover => theme().control_hover,
+                Look::Rest => theme().control,
             };
-            (fill_c, BORDER, TEXT)
+            (fill_c, theme().border, theme().text)
         }
     };
     fill_round(cr, rect, rect.h / 2.0, fill_c);
@@ -88,10 +88,10 @@ pub fn button(cr: &Context, fonts: &Fonts, rect: Rect, caption: &str, kind: Butt
 /// Colors of one button kind at rest. The self-test checks these against frame-ui.
 pub fn button_colors(kind: ButtonKind) -> (Rgb, Rgb, Rgb) {
     match kind {
-        ButtonKind::Plain => (CONTROL, BORDER, TEXT),
+        ButtonKind::Plain => (theme().control, theme().border, theme().text),
         ButtonKind::Accent => (accent(), accent(), on_accent()),
-        ButtonKind::Danger => (DANGER_FILL, DANGER, TEXT),
-        ButtonKind::DangerArmed => (DANGER, DANGER, on_accent()),
+        ButtonKind::Danger => (theme().danger_fill, theme().danger, theme().text),
+        ButtonKind::DangerArmed => (theme().danger, theme().danger, on_accent()),
     }
 }
 
@@ -116,12 +116,12 @@ fn led_db(t: f64) -> f64 {
 /// Green below −6 dB, yellow through 0 dB, red above.
 fn led_color(db: f64) -> Rgb {
     if db > 0.0 {
-        METER_RED
+        theme().meter_red
     } else if db >= -6.0 {
-        METER_YELLOW
+        theme().meter_yellow
     } else {
         let t = ((db - crate::config::FADER_DB_MIN) / (-6.0 - crate::config::FADER_DB_MIN)).clamp(0.0, 1.0);
-        mix(METER_GREEN_LO, METER_GREEN_HI, t)
+        mix(theme().meter_green_lo, theme().meter_green_hi, t)
     }
 }
 
@@ -136,14 +136,14 @@ pub fn paint_led_column(cr: &Context, fonts: &Fonts, column: Rect, amplitude: f6
     if w <= 0.0 || h <= 0.0 {
         return x;
     }
-    fill_round(cr, column, 2.0, BG);
+    fill_round(cr, column, 2.0, theme().bg);
     let step = LED_H + LED_GAP;
     let n = ((h + LED_GAP) / step).floor().max(1.0) as usize;
     for i in 0..n {
         let t = (i as f64 + 0.5) / n as f64;
         let db = led_db(t);
         let ly = y + h - (i as f64 + 1.0) * step + LED_GAP;
-        let color = if led_lit(amplitude, db) { led_color(db) } else { mix(TEXT, BG, 0.12) };
+        let color = if led_lit(amplitude, db) { led_color(db) } else { mix(theme().text, theme().bg, 0.12) };
         fill_round(cr, Rect::new(x + 1.0, ly, w - 2.0, LED_H), 0.8, color);
     }
     if !labels {
@@ -153,13 +153,13 @@ pub fn paint_led_column(cr: &Context, fonts: &Fonts, column: Rect, amplitude: f6
     let mut right = label_x;
     for (db, text) in METER_TICKS {
         let ty = y + h - db_pos(db) * h;
-        cr.set_source_rgba(MUTED.r, MUTED.g, MUTED.b, 0.7);
+        cr.set_source_rgba(theme().muted.r, theme().muted.g, theme().muted.b, 0.7);
         cr.set_line_width(1.0);
         cr.move_to(x + w, ty);
         cr.line_to(x + w + 3.0, ty);
         let _ = cr.stroke();
         let tw = text_width(cr, fonts, Font::regular(10.0), text);
-        label_at(cr, fonts, 10.0, MUTED, label_x, ty, text);
+        label_at(cr, fonts, 10.0, theme().muted, label_x, ty, text);
         right = right.max(label_x + tw);
     }
     right
@@ -187,14 +187,14 @@ pub fn paint_led_strip(cr: &Context, strip: Rect, amplitude: f64) {
     if w <= 0.0 || h <= 0.0 {
         return;
     }
-    fill_round(cr, strip, h / 2.0, BG);
+    fill_round(cr, strip, h / 2.0, theme().bg);
     let step = LED_H + LED_GAP;
     let n = ((w + LED_GAP) / step).floor().max(1.0) as usize;
     for i in 0..n {
         let t = (i as f64 + 0.5) / n as f64;
         let db = led_db(t);
         let lx = x + i as f64 * step;
-        let color = if led_lit(amplitude, db) { led_color(db) } else { mix(TEXT, BG, 0.12) };
+        let color = if led_lit(amplitude, db) { led_color(db) } else { mix(theme().text, theme().bg, 0.12) };
         fill_round(cr, Rect::new(lx, y + 1.0, LED_H, h - 2.0), 0.8, color);
     }
 }
@@ -205,14 +205,14 @@ pub fn paint_led_bar(cr: &Context, bar: Rect, amplitude: f64) {
     if w <= 0.0 || h <= 0.0 {
         return;
     }
-    fill_round(cr, bar, h / 2.0, BG);
+    fill_round(cr, bar, h / 2.0, theme().bg);
     let step = 4.0;
     let n = ((w + 1.0) / step).floor().max(1.0) as usize;
     for i in 0..n {
         let t = (i as f64 + 0.5) / n as f64;
         let db = led_db(t);
         let lx = x + i as f64 * step;
-        let color = if led_lit(amplitude, db) { led_color(db) } else { mix(TEXT, BG, 0.12) };
+        let color = if led_lit(amplitude, db) { led_color(db) } else { mix(theme().text, theme().bg, 0.12) };
         fill_round(cr, Rect::new(lx + 0.5, y + 1.0, 3.0, h - 2.0), 1.0, color);
     }
 }
@@ -230,7 +230,7 @@ pub fn fader_icon(glyph: FaderGlyph, muted: bool) -> (&'static str, f64) {
 
 fn paint_fader_glyph(cr: &Context, glyph: FaderGlyph, muted: bool, x: f64, y: f64, size: f64) {
     let (path, view) = fader_icon(glyph, muted);
-    icon(cr, path, view, x, y, size, TEXT);
+    icon(cr, path, view, x, y, size, theme().text);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -291,13 +291,13 @@ pub fn paint_fader(cr: &Context, fonts: &Fonts, cx: f64, top: f64, cap_h: f64, f
         for mark in [6.0, -6.0, -12.0, -24.0, -48.0] {
             let dot_y = top + cap_h - cap_h * crate::config::db_to_t(mark);
             let filled = db.is_finite() && db + 0.05 >= mark;
-            let (c, a) = if filled { (on_accent(), 0.6) } else { (TEXT, 0.45) };
+            let (c, a) = if filled { (on_accent(), 0.6) } else { (theme().text, 0.45) };
             cr.arc(cx, dot_y, 2.5, 0.0, 2.0 * PI);
             fill(cr, c, a);
         }
     }
     let notch_y = top + cap_h - cap_h * crate::config::db_to_t(0.0);
-    let notch_c = if db.is_finite() && db >= -0.05 { on_accent() } else { TEXT };
+    let notch_c = if db.is_finite() && db >= -0.05 { on_accent() } else { theme().text };
     cr.set_source_rgba(notch_c.r, notch_c.g, notch_c.b, 0.85);
     cr.set_line_width(2.0);
     cr.set_line_cap(cairo::LineCap::Round);
@@ -313,7 +313,7 @@ pub fn paint_fader(cr: &Context, fonts: &Fonts, cx: f64, top: f64, cap_h: f64, f
     };
 
     let pct = crate::config::format_db(db);
-    let pct_color = if db.abs() < 0.05 { accent() } else { TEXT };
+    let pct_color = if db.abs() < 0.05 { accent() } else { theme().text };
     let tw = text_width(cr, fonts, VALUE, &pct);
     label(cr, fonts, VALUE, pct_color, cx - tw / 2.0, top + cap_h + FADER_PCT_Y, &pct);
 
@@ -349,13 +349,13 @@ pub fn paint_side_fader(cr: &Context, fonts: &Fonts, area: Rect, fader: &Fader) 
         for mark in [6.0, -6.0, -12.0, -24.0, -48.0] {
             let dot_x = track_x + track_w * crate::config::db_to_t(mark);
             let filled = db.is_finite() && db + 0.05 >= mark;
-            let (c, a) = if filled { (on_accent(), 0.6) } else { (TEXT, 0.45) };
+            let (c, a) = if filled { (on_accent(), 0.6) } else { (theme().text, 0.45) };
             cr.arc(dot_x, track_y + track_h / 2.0, 2.5, 0.0, 2.0 * PI);
             fill(cr, c, a);
         }
     }
     let notch_x = track_x + track_w * crate::config::db_to_t(0.0);
-    let notch_c = if db.is_finite() && db >= -0.05 { on_accent() } else { TEXT };
+    let notch_c = if db.is_finite() && db >= -0.05 { on_accent() } else { theme().text };
     cr.set_source_rgba(notch_c.r, notch_c.g, notch_c.b, 0.85);
     cr.set_line_width(2.0);
     cr.set_line_cap(cairo::LineCap::Round);
@@ -377,11 +377,11 @@ pub fn paint_side_fader(cr: &Context, fonts: &Fonts, area: Rect, fader: &Fader) 
     for (db, text) in METER_TICKS {
         let tx = track_x + track_w * crate::config::db_to_t(db);
         let tw = text_width(cr, fonts, Font::regular(9.0), text);
-        label_at(cr, fonts, 9.0, MUTED, tx - tw / 2.0, track_y - 14.0, text);
+        label_at(cr, fonts, 9.0, theme().muted, tx - tw / 2.0, track_y - 14.0, text);
     }
 
     let pct = crate::config::format_db(db);
-    let pct_color = if db.abs() < 0.05 { accent() } else { TEXT };
+    let pct_color = if db.abs() < 0.05 { accent() } else { theme().text };
     let pw = text_width(cr, fonts, VALUE, &pct);
     label_mid(cr, fonts, VALUE, pct_color, x + w - pw, track_y + track_h / 2.0, &pct);
 

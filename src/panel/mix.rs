@@ -2,7 +2,7 @@
 
 use super::{source_label, BusId, FaderId, Hit, HitBounds, Panel, Scrollbar, Source, Ui};
 use crate::config::{self, Channel};
-use crate::draw::{self, Device, Fader, FaderGlyph, Font, Look, Rect, INSET, MUTED, R_SURFACE, TEXT};
+use crate::draw::{self, Device, Fader, FaderGlyph, Font, Look, Rect, R_SURFACE, theme};
 use crate::worker::Snapshot;
 use std::collections::HashMap;
 
@@ -10,7 +10,7 @@ const ADD_W: f64 = 64.0;
 const GAP: f64 = 12.0;
 /// Inner padding of the mixer card.
 const PAD: f64 = 20.0;
-/// Baseline of the card title and of the notice beside it, from the card top.
+/// Baseline of the card title, from the card top.
 const HEADER_BASELINE: f64 = 40.0;
 /// Where the strips start, from the card top.
 const STRIPS_TOP: f64 = 56.0;
@@ -52,15 +52,7 @@ pub(crate) fn draw(panel: &mut Panel, ui: &mut Ui, snap: &Snapshot, peaks: &Hash
     let tools_x = x + w - PAD - TOOLS_W;
     header_tools(panel, ui, tools_x, y + 8.0, false);
     let title_max = (tools_x - 12.0 - (x + PAD)).max(24.0);
-    ui.label_fit(draw::HEADING, TEXT, x + PAD, y + HEADER_BASELINE, title_max, t.inputs);
-    if !panel.notice.is_empty() {
-        let title_w = ui.text_width(draw::HEADING, t.inputs).min(title_max);
-        let nx = x + PAD + title_w + 12.0;
-        let nw = tools_x - 12.0 - nx;
-        if nw >= 48.0 {
-            ui.label_fit(Font::regular(13.0), draw::DANGER_TEXT, nx, y + HEADER_BASELINE, nw, &panel.notice);
-        }
-    }
+    ui.label_fit(draw::HEADING, theme().text, x + PAD, y + HEADER_BASELINE, title_max, t.inputs);
 
     let strip_top = y + STRIPS_TOP;
     let strip_h = (y + h - PAD - strip_top).max(180.0);
@@ -116,7 +108,7 @@ fn draw_columns(panel: &mut Panel, ui: &mut Ui, peaks: &HashMap<String, f32>, a_
     let cols = Columns { top: strip_top, strip_w, strip_h, cap_h, fader_inset, stack };
 
     let mic = cols.strip(x + PAD);
-    ui.fill(mic, R_SURFACE, INSET);
+    ui.fill(mic, R_SURFACE, theme().inset);
     source_picker(ui, mic.inset(8.0).take_top(PICK_H), source);
     let mic_levels = [peaks.get("mic").copied().unwrap_or(0.0)];
     let config = &panel.config;
@@ -172,12 +164,12 @@ fn channel_strip(panel: &mut Panel, ui: &mut Ui, cols: &Columns, index: usize, c
     let t = ui.t;
     let strip = cols.strip(x);
     let (top, strip_w) = (strip.y, strip.w);
-    ui.fill(strip, R_SURFACE, INSET);
+    ui.fill(strip, R_SURFACE, theme().inset);
     if panel.channel_armed(&channel.id) {
         let confirm = strip.inset(8.0).take_top(32.0);
-        ui.fill(confirm, 16.0, draw::DANGER_FILL);
+        ui.fill(confirm, 16.0, draw::theme().danger_fill);
         let confirm_w = ui.text_width(CONFIRM, t.delete_confirm).min(strip_w - 28.0);
-        ui.label_fit(CONFIRM, draw::DANGER_TEXT, x + (strip_w - confirm_w) / 2.0, top + 29.0, strip_w - 28.0, t.delete_confirm);
+        ui.label_fit(CONFIRM, draw::theme().danger_text, x + (strip_w - confirm_w) / 2.0, top + 29.0, strip_w - 28.0, t.delete_confirm);
         ui.hot(Hit::RemoveChannel(index), confirm);
     } else {
         // Icon and name are centered as one group and stay clear of the ×.
@@ -257,7 +249,7 @@ fn draw_rows(panel: &mut Panel, ui: &mut Ui, peaks: &HashMap<String, f32>, a_slo
 }
 
 fn mic_row(panel: &Panel, ui: &mut Ui, levels: &[f32], a_slots: &[usize], source: &str, row: Rect) {
-    ui.fill(row, R_SURFACE, INSET);
+    ui.fill(row, R_SURFACE, theme().inset);
     source_picker(ui, Rect::new(row.x + 8.0, row.y + 4.0, (row.w - 16.0).min(320.0), PICK_H), source);
     let config = &panel.config;
     let fader = Fader { db: config.mic_gain_db, levels, meters: config.meters, muted: config.mic_muted, glyph: FaderGlyph::Mic, snaps: true };
@@ -268,11 +260,11 @@ fn mic_row(panel: &Panel, ui: &mut Ui, levels: &[f32], a_slots: &[usize], source
 fn channel_row(panel: &mut Panel, ui: &mut Ui, index: usize, channel: &Channel, levels: &[f32], a_slots: &[usize], row: Rect) {
     let t = ui.t;
     let Rect { x, y, w, .. } = row;
-    ui.fill(row, R_SURFACE, INSET);
+    ui.fill(row, R_SURFACE, theme().inset);
     if panel.channel_armed(&channel.id) {
         let confirm = Rect::new(x + 8.0, y + 6.0, w - 56.0, 28.0);
-        ui.fill(confirm, 14.0, draw::DANGER_FILL);
-        ui.label_fit(CONFIRM, draw::DANGER_TEXT, x + ROW_PAD, y + 25.0, w - 80.0, t.delete_confirm);
+        ui.fill(confirm, 14.0, draw::theme().danger_fill);
+        ui.label_fit(CONFIRM, draw::theme().danger_text, x + ROW_PAD, y + 25.0, w - 80.0, t.delete_confirm);
         ui.hot(Hit::RemoveChannel(index), confirm);
     } else {
         let with_icon = !channel.app.is_empty() || channel.pc_index().is_some();
@@ -305,7 +297,7 @@ pub(crate) fn pc_input_mark(panel: &Panel, ui: &Ui, index: usize, x: f64, y: f64
     if panel.pc_sends_input(index) {
         draw::pc_icon(ui.cr, x, y, size, draw::accent());
     } else {
-        draw::pc_icon_off(ui.cr, x, y, size, MUTED);
+        draw::pc_icon_off(ui.cr, x, y, size, theme().muted);
     }
 }
 
@@ -336,11 +328,11 @@ fn stereo_levels(peaks: &HashMap<String, f32>, id: &str) -> [f32; 2] {
 /// The microphone source as a dropdown at the top of the mic strip.
 fn source_picker(ui: &mut Ui, rect: Rect, label: &str) {
     let Rect { x, y, w, .. } = rect;
-    ui.fill(rect, draw::R_CONTROL, ui.control_fill(rect, draw::CONTROL));
+    ui.fill(rect, draw::R_CONTROL, ui.control_fill(rect, draw::theme().control));
     let glyph = 16.0;
     ui.icon(draw::MIC_PATH, 256.0, x + 10.0, y + (PICK_H - glyph) / 2.0, glyph, draw::accent());
-    ui.label_fit(Font::bold(14.0), TEXT, x + 32.0, y + PICK_H / 2.0 + 5.0, w - 32.0 - 28.0, label);
-    draw::chevron(ui.cr, x + w - 22.0, y + PICK_H / 2.0 - 3.0, 12.0, MUTED, false, false);
+    ui.label_fit(Font::bold(14.0), theme().text, x + 32.0, y + PICK_H / 2.0 + 5.0, w - 32.0 - 28.0, label);
+    draw::chevron(ui.cr, x + w - 22.0, y + PICK_H / 2.0 - 3.0, 12.0, theme().muted, false, false);
     ui.hot(Hit::MicPicker, rect);
 }
 
@@ -348,11 +340,11 @@ fn source_picker(ui: &mut Ui, rect: Rect, label: &str) {
 fn remove_glyph(ui: &Ui, rect: Rect) {
     let look = ui.look(rect);
     if look != Look::Rest {
-        let fill = if look == Look::Down { draw::CONTROL_DOWN } else { draw::CONTROL_HOVER };
+        let fill = if look == Look::Down { draw::theme().control_down } else { draw::theme().control_hover };
         ui.fill(rect, REMOVE_S / 2.0, fill);
     }
     let s = 18.0;
-    let ink = if look == Look::Rest { MUTED } else { TEXT };
+    let ink = if look == Look::Rest { theme().muted } else { theme().text };
     ui.icon(draw::CLOSE_PATH, 1024.0, rect.x + (REMOVE_S - s) / 2.0, rect.y + (REMOVE_S - s) / 2.0, s, ink);
 }
 
@@ -360,10 +352,10 @@ fn remove_glyph(ui: &Ui, rect: Rect) {
 /// Without `room` for another channel it is dimmed and ignores the pointer.
 fn add_button(ui: &Ui, tile: Rect, room: bool) {
     let s = tile.w;
-    let fill = if room { ui.control_fill(tile, INSET) } else { INSET };
+    let fill = if room { ui.control_fill(tile, theme().inset) } else { theme().inset };
     ui.fill(tile, R_SURFACE, fill);
     let glyph = (s * 0.5).round();
-    ui.icon(draw::ADD_PATH, 28.0, tile.x + (s - glyph) / 2.0, tile.y + (s - glyph) / 2.0, glyph, if room { draw::accent() } else { MUTED });
+    ui.icon(draw::ADD_PATH, 28.0, tile.x + (s - glyph) / 2.0, tile.y + (s - glyph) / 2.0, glyph, if room { draw::accent() } else { theme().muted });
 }
 
 /// As wide as a strip's content: route buttons, fader, meter and its scale,
@@ -510,20 +502,20 @@ fn route_cell(ui: &mut Ui, rect: Rect, cell: RouteCell) {
     let kind = cell.kind;
     let (fill, ink) = if cell.on {
         match kind {
-            Cell::A => (TEXT, draw::BG),
+            Cell::A => (theme().text, draw::theme().bg),
             Cell::Pc => (draw::accent(), draw::on_accent()),
-            Cell::B => (draw::mix(draw::accent(), draw::CONTROL, 0.45), TEXT),
-            Cell::Fx1 => (draw::FX1, draw::BG),
-            Cell::Fx2 => (draw::FX2, draw::BG),
+            Cell::B => (draw::mix(draw::accent(), draw::theme().control, 0.45), theme().text),
+            Cell::Fx1 => (draw::theme().fx1, draw::theme().bg),
+            Cell::Fx2 => (draw::theme().fx2, draw::theme().bg),
         }
     } else {
         let ink = match kind {
             Cell::Pc => draw::accent(),
-            Cell::Fx1 => draw::FX1,
-            Cell::Fx2 => draw::FX2,
-            _ => MUTED,
+            Cell::Fx1 => draw::theme().fx1,
+            Cell::Fx2 => draw::theme().fx2,
+            _ => theme().muted,
         };
-        (ui.control_fill(rect, draw::CONTROL), ink)
+        (ui.control_fill(rect, draw::theme().control), ink)
     };
     ui.fill(rect, 8.0_f64.min(h / 2.0), fill);
     let s = (h - 6.0).min(20.0);
@@ -561,8 +553,8 @@ fn row_mute(ui: &mut Ui, x: f64, y: f64, source: Source, muted: bool) -> f64 {
 
 /// A small toggle. Red while `on`.
 fn pill(ui: &mut Ui, caption: &str, hit: Hit, rect: Rect, on: bool) {
-    let fill = if on { draw::DANGER } else { draw::CONTROL };
-    let ink = if on { draw::BG } else { draw::SOFT };
+    let fill = if on { draw::theme().danger } else { draw::theme().control };
+    let ink = if on { draw::theme().bg } else { draw::theme().soft };
     ui.fill(rect, 12.0, fill);
     ui.label_centered(PILL, ink, rect.x, rect.w, rect.y + rect.h / 2.0, caption);
     ui.hot(hit, rect);
@@ -578,10 +570,10 @@ fn tool_button(ui: &mut Ui, rect: Rect, path: &str, view: f64, on: bool, hit: Hi
             Look::Rest => draw::accent(),
         }
     } else {
-        ui.control_fill(rect, draw::CONTROL)
+        ui.control_fill(rect, draw::theme().control)
     };
     ui.fill(rect, draw::R_CONTROL, fill);
     let glyph = 20.0;
-    ui.icon(path, view, rect.x + (s - glyph) / 2.0, rect.y + (s - glyph) / 2.0, glyph, if on { draw::on_accent() } else { draw::SOFT });
+    ui.icon(path, view, rect.x + (s - glyph) / 2.0, rect.y + (s - glyph) / 2.0, glyph, if on { draw::on_accent() } else { draw::theme().soft });
     ui.hot(hit, rect);
 }

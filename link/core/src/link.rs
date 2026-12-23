@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use crate::codec::CodecError;
+use crate::names::PcDevices;
 use crate::pcm::{capture_ring, playback_ring, CaptureTap, PcmReader, PcmWriter, PlaybackFeed, Waker};
 use crate::playout::Playout;
 pub use crate::playout::StreamStats;
@@ -111,6 +112,8 @@ pub struct LinkStatus {
     pub receiving: Mask,
     /// The other end's names for the streams it sends.
     pub names: Vec<String>,
+    /// The PC's sound devices, once the PC has reported them.
+    pub pc: Option<PcDevices>,
     /// One entry per incoming stream.
     pub streams: [StreamStats; STREAMS],
 }
@@ -133,6 +136,7 @@ struct Shared {
     send: AtomicU8,
     recv: AtomicU8,
     names: Mutex<Vec<String>>,
+    pc: Mutex<Option<PcDevices>>,
     status: Mutex<LinkStatus>,
 }
 
@@ -168,6 +172,7 @@ impl Link {
             send: AtomicU8::new(0),
             recv: AtomicU8::new(0),
             names: Mutex::new(Vec::new()),
+            pc: Mutex::new(None),
             status: Mutex::new(LinkStatus::default()),
         });
         let (commands, command_rx) = mpsc::channel();
@@ -238,6 +243,16 @@ impl Link {
         if let Ok(mut current) = self.shared.names.lock() {
             if *current != names {
                 *current = names;
+                self.waker.wake();
+            }
+        }
+    }
+
+    /// The PC's sound devices: their names and which are installed.
+    pub fn set_pc_devices(&self, devices: PcDevices) {
+        if let Ok(mut current) = self.shared.pc.lock() {
+            if current.as_ref() != Some(&devices) {
+                *current = Some(devices);
                 self.waker.wake();
             }
         }
@@ -624,6 +639,7 @@ impl Runner {
             recv: self.shared.recv.load(Ordering::Relaxed),
             active,
             names: self.shared.names.lock().map(|names| names.clone()).unwrap_or_default(),
+            pc: self.shared.pc.lock().map(|pc| pc.clone()).unwrap_or_default(),
         }
     }
 
@@ -695,6 +711,7 @@ impl Runner {
             status.remote_send = self.remote.send;
             status.remote_recv = self.remote.recv;
             status.names.clone_from(&self.remote.names);
+            status.pc.clone_from(&self.remote.pc);
             for (stream, sender) in self.senders.iter().enumerate() {
                 status.sending |= Mask::from(sender.is_active()) << stream;
             }
@@ -847,6 +864,18 @@ mod tests {
         wait_for("the headset's names", || host.status().names.len() == 2);
 
         assert_eq!(host.status().names, vec!["Discord".to_string(), "OBS".to_string()]);
+        Ok(())
+    }
+
+    #[test]
+    fn renamed_pc_device_should_reach_the_headset() -> Result<(), LinkError> {
+        let frame = frame(true)?;
+        let host = host(frame.port())?;
+        let named = |name: &str| PcDevices { outputs: vec![name.into()], outputs_installed: 1, ..PcDevices::default() };
+        host.set_pc_devices(named("PC1 Game"));
+        wait_for("the first name", || frame.status().pc == Some(named("PC1 Game")));
+        host.set_pc_devices(named("PC1 Music"));
+        wait_for("the new name", || frame.status().pc == Some(named("PC1 Music")));
         Ok(())
     }
 

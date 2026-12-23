@@ -4,7 +4,7 @@
 use super::art::app_icon;
 use super::{fmt_token, Hit, Panel, Ui, CONTENT_TOP, GUTTER, MARGIN};
 use crate::apps::{AppState, Entry};
-use crate::draw::{self, ButtonKind, Font, Rect, BUTTON, CHIP_OK_FILL, CHIP_OK_TEXT, DANGER_TEXT, HEADING, INSET, MUTED, R_SURFACE, SOFT, TEXT};
+use crate::draw::{self, ButtonKind, Font, Rect, BUTTON, HEADING, R_SURFACE, theme};
 use crate::i18n::{Lang, Text};
 use crate::updater::{UpdateState, UpdateView, VERSION};
 use crate::worker::Snapshot;
@@ -55,30 +55,30 @@ fn this_app(panel: &mut Panel, ui: &mut Ui, snap: &Snapshot, card: Rect) {
     ui.card(card);
     let left = x + CARD_PAD;
     let inner = w - 48.0;
-    ui.label(HEADING, TEXT, left, y + 44.0, t.this_app);
-    let logo = crate::brand::icon_png(panel.config.accent == "pink", 128);
+    ui.label(HEADING, theme().text, left, y + 44.0, t.this_app);
+    let logo = crate::brand::icon_png(draw::theme_info(&panel.config.accent).pink_logo, 128);
     draw::paint_png_bytes(ui.cr, logo, Rect::square(left, y + 68.0, 56.0));
     let name = "Frame Audio Mixer";
-    ui.label(NAME, TEXT, left + 72.0, y + 92.0, name);
+    ui.label(NAME, theme().text, left + 72.0, y + 92.0, name);
     let name_w = ui.text_width(NAME, name);
-    ui.label(NOTE, MUTED, left + 72.0 + name_w + 10.0, y + 92.0, VERSION);
-    ui.label_fit(NOTE, MUTED, left + 72.0, y + 114.0, inner - 72.0, t.this_app_desc);
+    ui.label(NOTE, theme().muted, left + 72.0 + name_w + 10.0, y + 92.0, VERSION);
+    ui.label_fit(NOTE, theme().muted, left + 72.0, y + 114.0, inner - 72.0, t.this_app_desc);
 
     update_box(ui, &snap.update, Rect::new(left, y + 148.0, inner, 112.0));
 
     let check_y = y + 284.0;
-    ui.label_mid(BODY, TEXT, left, check_y + 24.0, t.apps_check);
+    ui.label_mid(BODY, theme().text, left, check_y + 24.0, t.apps_check);
     let toggle = Rect::new(left + inner - 168.0, check_y, 168.0, BUTTON_H);
     ui.pill_toggle(toggle, panel.config.check_updates, (t.on, t.off), (Hit::CheckUpdates(true), Hit::CheckUpdates(false)));
-    ui.label_fit(NOTE, MUTED, left, check_y + 76.0, inner, t.list_note);
+    ui.label_fit(NOTE, theme().muted, left, check_y + 76.0, inner, t.list_note);
     hairline(ui, Rect::new(left, y + h - 84.0, inner, 1.0));
-    ui.label(SMALL, MUTED, left, y + h - 52.0, t.help_title);
-    ui.label(Font::regular(14.0), SOFT, left, y + h - 30.0, "github.com/marcus-universe/frame-audio-mixer");
+    ui.label(SMALL, theme().muted, left, y + h - 52.0, t.help_title);
+    ui.label(Font::regular(14.0), theme().soft, left, y + h - 30.0, "github.com/marcus-universe/frame-audio-mixer");
 }
 
 /// A one-pixel divider. A plain rectangle, so its edges stay sharp.
 fn hairline(ui: &Ui, line: Rect) {
-    ui.cr.set_source_rgb(draw::DIVIDER.r, draw::DIVIDER.g, draw::DIVIDER.b);
+    ui.cr.set_source_rgb(draw::theme().divider.r, draw::theme().divider.g, draw::theme().divider.b);
     ui.cr.rectangle(line.x, line.y, line.w, line.h);
     let _ = ui.cr.fill();
 }
@@ -87,11 +87,11 @@ fn hairline(ui: &Ui, line: Rect) {
 fn update_box(ui: &mut Ui, update: &UpdateView, area: Rect) {
     let t = ui.t;
     let Rect { x, y, w, .. } = area;
-    ui.fill(area, R_SURFACE, INSET);
+    ui.fill(area, R_SURFACE, theme().inset);
     let (line, bad) = update_line(t, update);
-    ui.label_fit(LEAD, if bad { DANGER_TEXT } else { TEXT }, x + 20.0, y + 40.0, w - 200.0, &line);
+    ui.label_fit(LEAD, if bad { theme().danger_text } else { theme().text }, x + 20.0, y + 40.0, w - 200.0, &line);
     if !update.message.is_empty() && update.state != UpdateState::Available {
-        ui.label_fit(NOTE, MUTED, x + 20.0, y + 64.0, w - 200.0, &update.message);
+        ui.label_fit(NOTE, theme().muted, x + 20.0, y + 64.0, w - 200.0, &update.message);
     }
     let check_w = (ui.text_width(BUTTON, t.check_now) + 48.0).max(140.0);
     let check = Rect::new(x + w - 20.0 - check_w, y + 32.0, check_w, BUTTON_H);
@@ -120,15 +120,15 @@ fn related(panel: &mut Panel, ui: &mut Ui, snap: &Snapshot, card: Rect) {
     ui.card(card);
     let left = card.x + CARD_PAD;
     let inner = card.w - 48.0;
-    ui.label_fit(HEADING, TEXT, left, card.y + 44.0, inner, t.related_title);
-    ui.label_fit(NOTE, MUTED, left, card.y + 68.0, inner, t.related_hint);
+    ui.label_fit(HEADING, theme().text, left, card.y + 44.0, inner, t.related_title);
+    ui.label_fit(NOTE, theme().muted, left, card.y + 68.0, inner, t.related_hint);
     let mut row_y = card.y + 92.0;
     for entry in snap.apps.iter().filter(|entry| entry.related) {
         app_row(panel, ui, entry, Rect::new(left, row_y, inner, APP_ROW_H), false);
         row_y += APP_ROW_STEP;
     }
     all_apps_row(panel, ui, snap, Rect::new(left, row_y, inner, ALL_ROW_H));
-    ui.label_fit(NOTE, MUTED, left, row_y + 116.0, inner, t.install_note);
+    ui.label_fit(NOTE, theme().muted, left, row_y + 116.0, inner, t.install_note);
 }
 
 /// The first four app icons, overlapping, and how many apps are still missing.
@@ -141,7 +141,7 @@ fn all_apps_row(panel: &mut Panel, ui: &mut Ui, snap: &Snapshot, row: Rect) {
     } else {
         fmt_token(&fmt_token(t.missing_fmt, "missing", &missing.to_string()), "total", &total.to_string())
     };
-    ui.fill(row, R_SURFACE, ui.control_fill(row, draw::CONTROL));
+    ui.fill(row, R_SURFACE, ui.control_fill(row, draw::theme().control));
     let mut icon_x = row.x + 16.0;
     for entry in snap.apps.iter().take(4) {
         app_icon(panel, ui, &entry.name, &entry.mono, &entry.icon_path, icon_x, row.y + 26.0, 36.0);
@@ -149,9 +149,9 @@ fn all_apps_row(panel: &mut Panel, ui: &mut Ui, snap: &Snapshot, row: Rect) {
     }
     let text_x = icon_x + 24.0;
     let text_w = row.x + row.w - 40.0 - text_x;
-    ui.label_fit(LEAD, TEXT, text_x, row.y + 38.0, text_w, t.all_title);
-    ui.label_fit(NOTE, MUTED, text_x, row.y + 62.0, text_w, &count);
-    draw::chevron(ui.cr, row.x + row.w - 28.0, row.y + 37.0, 14.0, SOFT, true, false);
+    ui.label_fit(LEAD, theme().text, text_x, row.y + 38.0, text_w, t.all_title);
+    ui.label_fit(NOTE, theme().muted, text_x, row.y + 62.0, text_w, &count);
+    draw::chevron(ui.cr, row.x + row.w - 28.0, row.y + 37.0, 14.0, theme().soft, true, false);
     ui.hot(Hit::AppsList, row);
 }
 
@@ -160,7 +160,7 @@ fn all_apps_row(panel: &mut Panel, ui: &mut Ui, snap: &Snapshot, row: Rect) {
 fn app_row(panel: &mut Panel, ui: &mut Ui, entry: &Entry, row: Rect, in_list: bool) {
     let t = ui.t;
     let Rect { x, y, w, .. } = row;
-    ui.fill(row, R_SURFACE, if in_list { draw::CONTROL } else { INSET });
+    ui.fill(row, R_SURFACE, if in_list { draw::theme().control } else { theme().inset });
     app_icon(panel, ui, &entry.name, &entry.mono, &entry.icon_path, x + 16.0, y + 22.0, 52.0);
     // Whatever sits on the right takes room from the text.
     let mut right = x + w - 16.0;
@@ -174,18 +174,18 @@ fn app_row(panel: &mut Panel, ui: &mut Ui, entry: &Entry, row: Rect, in_list: bo
     }
     let text_x = x + 84.0;
     let text_w = (right - text_x).max(40.0);
-    ui.label_fit(NAME, TEXT, text_x, y + 40.0, text_w, &entry.name);
+    ui.label_fit(NAME, theme().text, text_x, y + 40.0, text_w, &entry.name);
     if in_list && entry.related {
         let tag_w = ui.text_width(TAG, t.related_tag) + 16.0;
         let name_w = ui.text_width(NAME, &entry.name);
         if name_w + 12.0 + tag_w < text_w {
-            ui.fill(Rect::new(text_x + name_w + 10.0, y + 22.0, tag_w, 22.0), 11.0, draw::CONTROL);
+            ui.fill(Rect::new(text_x + name_w + 10.0, y + 22.0, tag_w, 22.0), 11.0, draw::theme().control);
             ui.label(TAG, draw::accent(), text_x + name_w + 18.0, y + 38.0, t.related_tag);
         }
     }
     let desc = if panel.lang == Lang::Ja { entry.desc_ja.as_str() } else { entry.desc_en.as_str() };
     let sub = if !in_list && entry.name == "frame-mic-tuner" { t.reason_tuner } else { desc };
-    ui.label_fit(NOTE, MUTED, text_x, y + 66.0, text_w, sub);
+    ui.label_fit(NOTE, theme().muted, text_x, y + 66.0, text_w, sub);
 }
 
 /// Busy, Running (green, with a dot) or Installed, ending at `right`. Returns the chip's width.
@@ -200,12 +200,12 @@ fn state_chip(ui: &Ui, entry: &Entry, right: f64, row_y: f64, in_list: bool) -> 
     };
     let ok = !entry.busy && entry.state == AppState::Running;
     let chip_w = 18.0 + ui.text_width(CHIP, label) + 28.0;
-    let rest = if in_list { INSET } else { draw::CONTROL };
-    ui.fill(Rect::new(right - chip_w, row_y + 28.0, chip_w, 40.0), 20.0, if ok { CHIP_OK_FILL } else { rest });
+    let rest = if in_list { theme().inset } else { draw::theme().control };
+    ui.fill(Rect::new(right - chip_w, row_y + 28.0, chip_w, 40.0), 20.0, if ok { theme().chip_ok_fill } else { rest });
     if ok {
-        ui.circle(right - chip_w + 16.0, row_y + 48.0, 5.0, CHIP_OK_TEXT);
+        ui.circle(right - chip_w + 16.0, row_y + 48.0, 5.0, theme().chip_ok_text);
     }
-    ui.label(CHIP, if ok { CHIP_OK_TEXT } else { SOFT }, right - chip_w + if ok { 28.0 } else { 14.0 }, row_y + 52.0, label);
+    ui.label(CHIP, if ok { theme().chip_ok_text } else { theme().soft }, right - chip_w + if ok { 28.0 } else { 14.0 }, row_y + 52.0, label);
     chip_w
 }
 
@@ -215,8 +215,8 @@ pub(crate) fn list(panel: &mut Panel, ui: &mut Ui, snap: &Snapshot) {
     let sheet = panel.sheet_rect(40.0);
     ui.dialog(panel.window(), sheet);
     let Rect { x, y, w, h } = sheet;
-    ui.label(HEADING, TEXT, x + SHEET_PAD, y + 44.0, t.all_title);
-    ui.label_fit(NOTE, MUTED, x + SHEET_PAD, y + 68.0, w - 100.0, t.list_sub);
+    ui.label(HEADING, theme().text, x + SHEET_PAD, y + 44.0, t.all_title);
+    ui.label_fit(NOTE, theme().muted, x + SHEET_PAD, y + 68.0, w - 100.0, t.list_sub);
     ui.close_button(x + w - 60.0, y + 20.0);
     let list_top = y + 88.0;
     let list_h = (h - 188.0).max(160.0);
@@ -231,7 +231,7 @@ pub(crate) fn list(panel: &mut Panel, ui: &mut Ui, snap: &Snapshot) {
         row_y += APP_ROW_STEP;
     }
     ui.unclip();
-    ui.label_fit(SMALL, MUTED, x + SHEET_PAD, y + h - 78.0, w - 280.0, t.list_note);
+    ui.label_fit(SMALL, theme().muted, x + SHEET_PAD, y + h - 78.0, w - 280.0, t.list_note);
     let label = if snap.menu_busy { t.chip_busy } else { t.open_installer };
     let installer = Rect::new(x + w - 250.0, y + h - 80.0, 214.0, 52.0);
     ui.button(installer, label, ButtonKind::Plain);
@@ -251,22 +251,22 @@ pub(crate) fn confirm(panel: &mut Panel, ui: &mut Ui, snap: &Snapshot, key: &str
         Some(entry) => {
             let title = fmt_token(t.confirm_install_fmt, "name", &entry.name);
             app_icon(panel, ui, &entry.name, &entry.mono, &entry.icon_path, x + SHEET_PAD, y + 24.0, 44.0);
-            ui.label_fit(HEADING, TEXT, x + 84.0, y + 52.0, w - 120.0, &title);
+            ui.label_fit(HEADING, theme().text, x + 84.0, y + 52.0, w - 120.0, &title);
         }
-        None => ui.label_fit(HEADING, TEXT, x + SHEET_PAD, y + 52.0, inner, t.confirm_menu),
+        None => ui.label_fit(HEADING, theme().text, x + SHEET_PAD, y + 52.0, inner, t.confirm_menu),
     }
-    ui.label_fit(BODY, SOFT, x + SHEET_PAD, y + 100.0, inner, t.confirm_lead);
+    ui.label_fit(BODY, theme().soft, x + SHEET_PAD, y + 100.0, inner, t.confirm_lead);
     let command = if key.is_empty() {
         "curl -fsSL https://frame.sasaken1102s.net | sh".to_string()
     } else {
         format!("curl -fsSL https://frame.sasaken1102s.net | sh -s -- install {key}")
     };
-    ui.fill(Rect::new(x + SHEET_PAD, y + 118.0, inner, 64.0), 12.0, draw::BG);
-    ui.label_fit(NOTE, TEXT, x + 40.0, y + 154.0, w - 80.0, &command);
+    ui.fill(Rect::new(x + SHEET_PAD, y + 118.0, inner, 64.0), 12.0, draw::theme().bg);
+    ui.label_fit(NOTE, theme().text, x + 40.0, y + 154.0, w - 80.0, &command);
     let notes = [if key.is_empty() { t.confirm_menu_body } else { t.confirm_progress }, t.confirm_no_sudo, t.confirm_close];
     let mut note_y = y + 200.0;
     for note in notes {
-        ui.label_fit(NOTE, MUTED, x + SHEET_PAD, note_y, inner, note);
+        ui.label_fit(NOTE, theme().muted, x + SHEET_PAD, note_y, inner, note);
         note_y += 28.0;
     }
     let buttons_y = y + h - 76.0;

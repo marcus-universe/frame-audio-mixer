@@ -39,13 +39,16 @@ cat > "$stage/README.txt" <<EOF
 Frame Audio Link $version for Linux ($arch)
 
 The SteamVR add-on of Frame Audio Mixer. While SteamVR runs it gives this PC four
-more streaming microphones (Steam Streaming Mic B1-B4, the B outputs of the mixer on the Steam
-Frame) and four outputs (Steam Streaming Out PC1-PC4) that the mixer can take in as channels.
+more microphones (B1-B4, the B outputs of the mixer on the Steam Frame) and four
+outputs (PC1-PC4) that the mixer can take in as channels.
 
 Install or update, as your normal user:
     ./install-linux.sh
 Remove:
     ./install-linux.sh --uninstall
+
+Names: ~/.config/frame-audio-link/config.json (mic_names, output_names). To leave a
+device out, set its entry in mics_installed or outputs_installed to false.
 
 Needs PipeWire as the session's sound server (with pipewire-pulse for apps that
 use the PulseAudio API) and SteamVR. Nothing is written outside your home folder.
