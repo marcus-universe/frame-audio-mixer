@@ -16,6 +16,13 @@ main() {
         exit 1
     fi
 
+    # The Frame's Desktop Mode runs in a session of its own, whose XDG_RUNTIME_DIR
+    # (/run/user/1000/nested_plasma) has no service manager. Use the user's real one.
+    runtime="/run/user/$(id -u)"
+    if [ ! -S "${XDG_RUNTIME_DIR:-}/systemd/private" ] && [ -S "$runtime/systemd/private" ]; then
+        export XDG_RUNTIME_DIR="$runtime" DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime/bus"
+    fi
+
     repo="marcus-universe/frame-audio-mixer"
     releases="https://github.com/$repo/releases/latest/download"
     archive="frame-audio-mixer-aarch64.tar.gz"
